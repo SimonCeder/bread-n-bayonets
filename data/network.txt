@@ -1,0 +1,81 @@
+# Bread and Bayonets: Ostrobothnia 1808 - operational road network, 31 nodes
+# Source: extended 31-node network in the Ostrobothnia road-network research
+# (space data, nodes 25-31 added to the original 24); see docs/DATA_SOURCES.md.
+# x/y are the research layout affinely normalised to x 60..940, y 40..960 (y down = south).
+# localCapacity (ration-days), will (0..100) and bakePerDay are provisional model
+# values by district class; method in docs/DATA_SOURCES.md. A large parish bakes ~4000/day,
+# and a node here is a multi-parish district, not a parish: bakePerDay was raised 30% and
+# localCapacity set to about 28 days of it in the 2026-12-15 calibration (a large parish
+# is attested baking over 120000 rations in a month); see docs/MEASUREMENTS.md.
+# halfDays = research model days x2; all model days were whole or half days, so no rounding.
+# quality: main = highway/post road, poor = poor road in the research table.
+# bridge 1 = major river/ferry/marsh crossing on the edge where column length matters.
+# node|id|name|x|y|kind|port|localCapacity|will|bakePerDay|note
+node|uleaborg|Uleåborg|497|40|town|1|146000|75|5200|Oulu; Swedish main magazine and port; no bridge over the Uleå river (ferry); provisional local values
+node|siikajoki|Siikajoki|392|115|village|0|91000|70|3250|Compressed node: Limingo road junction and Revolax; battles 18 and 27 April; provisional local values
+node|brahestad|Brahestad|320|164|town|1|102000|65|3640|Raahe; coastal stage; provisional local values
+node|kalajoki|Kalajoki|254|244|village|0|127000|70|4550|Church village and bridge; Himango/Lochteå district folded in; large-parish baking class; provisional local values
+node|gamlakarleby|Gamla Karleby|176|326|town|1|127000|60|4550|Kokkola; fork towards Perho/Lintulaks; provisional local values
+node|jakobstad|Jakobstad|139|394|town|1|109000|60|3900|Pietarsaari; Esse bridge district; provisional local values
+node|nykarleby|Nykarleby/Jutas|126|460|town|1|116000|55|4160|Uusikaarlepyy/Juutas; bridge and mouth of the Lappo road; provisional local values
+node|oravais|Oravais|110|527|village|0|66000|60|2340|Oravainen; provisional local values
+node|lillkyro|Lillkyro|204|591|junction|0|127000|60|4550|Vähäkyrö; real crossing of coast, Vasa, Lappo and Ilmola roads; rich Kyro valley class; provisional local values
+node|vasa|Vasa|64|622|town|1|146000|55|5200|Vaasa; old Vasa, port and magazine town; provisional local values
+node|narpes|Närpes|60|711|village|0|102000|50|3640|Närpiö; end of the new post road; peasant-rising coast; provisional local values
+node|lappfjard|Lappfjärd|99|804|village|1|91000|50|3250|Lapväärtti; Kristinestad harbour folded in, hence port; provisional local values
+node|kauhajoki|Kauhajoki|291|746|junction|0|58000|55|2080|Road fork to Lappfjärd, Nummijärvi/Tammerfors and Närpes; provisional local values
+node|ilmola|Ilmola|320|664|village|0|109000|60|3900|Ilmajoki; Kurikka folded in; provisional local values
+node|lappo|Lappo|336|513|junction|0|109000|60|3900|Lapua; four roads; magazine site later in the summer, not stocked in April; provisional local values
+node|kuortane|Kuortane/Ruona-Salmi|449|570|junction|0|51000|55|1820|Pass and fork; Salmi is the key to the Lintulaks cross road; provisional local values
+node|alavo|Alavo|533|622|village|0|73000|55|2600|Alavus; Etseri and Virdois roads divide here; provisional local values
+node|etseri|Etseri|656|668|village|0|44000|55|1560|Ähtäri; towards Keuru/Jyväskylä; no certain direct road to Karstula; provisional local values
+node|virdois|Virdois|620|756|village|0|44000|55|1560|Virrat; crossings and later magazine; provisional local values
+node|lintulaks|Lintulaks|554|434|junction|0|25000|50|910|Lintulahti; inn and road fork guarding the Karleby/Vasa lines; sparse class; provisional local values
+node|karstula|Karstula|704|495|village|0|36000|50|1300|Poor inland class; provisional local values
+node|perho|Perho|433|377|village|0|36000|55|1300|Depot and stage; poor inland class; provisional local values
+node|pulkkila|Pulkkila|669|182|village|0|51000|60|1820|Magazine and Sandels's gate to Savolax; provisional local values
+node|idensalmi|Idensalmi/Virta bro|830|270|junction|0|66000|60|2340|Iisalmi/Koljonvirta; bridge and gate to Kuopio; provisional local values
+node|kuopio|Kuopio/Toivala|940|380|town|0|91000|55|3250|Russian base and magazine town; lake port but no sea supply, hence port 0; poor Savolax hinterland; provisional local values
+node|saarijarvi|Saarijärvi|861|558|village|0|44000|50|1560|Later Russian depot and stage on the Vasa-Kuopio line; provisional local values
+node|keuru|Keuru|822|742|village|0|44000|55|1560|Keuruu; Etseri line towards Jyväskylä (off map); provisional local values
+node|ruovesi|Ruovesi|685|844|village|0|51000|55|1820|Stage on the Tammerfors-Kuortane line; provisional local values
+node|tammerfors|Tammerfors|622|960|town|0|102000|60|3640|Tampere; Russian base and magazine town; provisional local values
+node|tavastkyro|Tavastkyro|409|897|village|0|73000|60|2600|Hämeenkyrö; church village and fork; provisional local values
+node|bjorneborg|Björneborg|120|939|town|1|127000|60|4550|Pori; southern end of the coast road; no bridge over the Kumo river; provisional local values
+# edge|a|b|km|halfDays|quality|bridge|note
+edge|uleaborg|siikajoki|60|6|main|1|3 model days; Uleå river ferry, Hara bridge, Limingo
+edge|siikajoki|brahestad|30|3|main|1|1.5 model days; Siikajoki river
+edge|brahestad|kalajoki|65|6|main|1|3 model days; Pyhäjoki bridge
+edge|kalajoki|gamlakarleby|75|7|main|1|3.5 model days; Himango and Lochteå bridges
+edge|gamlakarleby|jakobstad|40|4|main|1|2 model days; Kronoby, Kauko bridge
+edge|jakobstad|nykarleby|35|3|main|1|1.5 model days; Esse bridge and Nykarleby bridge at the southern end
+edge|nykarleby|oravais|35|3|main|0|1.5 model days; coast road south of Jutas
+edge|oravais|lillkyro|40|4|main|0|2 model days; via Vörå
+edge|lillkyro|vasa|25|2|main|1|1 model day; Toby stone bridge
+edge|vasa|narpes|85|8|main|0|4 model days; new post road, 8 Swedish miles in a contemporary account; Pörtom/Övermark
+edge|narpes|lappfjard|40|4|main|0|2 model days; via Tjöck
+edge|lappfjard|kauhajoki|55|6|poor|0|3 model days; poor highway via Bötom and Ömossa
+edge|kauhajoki|ilmola|45|5|poor|1|2.5 model days; Kurikka, Aro bridge/ford
+edge|ilmola|lillkyro|45|4|main|1|2 model days; via Ylistaro; Kyro valley crossing provisional
+edge|lillkyro|lappo|60|6|main|1|3 model days; cross highway via Ylistaro, Vasa-Kuopio line of 1784; river crossing provisional
+edge|nykarleby|lappo|75|7|main|0|3.5 model days; 7 Swedish miles in one account
+edge|lappo|kuortane|35|3|main|0|1.5 model days; 3 Swedish miles to Salmi in one account
+edge|kuortane|alavo|30|3|main|1|1.5 model days; Ruona marsh bridge
+edge|alavo|etseri|30|3|poor|1|1.5 model days; bridge at Alavo church
+edge|alavo|virdois|45|6|poor|1|3 model days; Herranen; bridges burned by partisans later in the summer
+edge|kuortane|lintulaks|75|10|poor|0|5 model days; poor Salmi-Lintulaks cross road, the flank threat after Karstula; exact course uncertain
+edge|lintulaks|karstula|35|5|poor|0|2.5 model days
+edge|lintulaks|perho|25|3|poor|0|1.5 model days; distance uncertain, one account gives 1.5 Swedish miles, geography suggests more; provisional
+edge|perho|gamlakarleby|90|12|poor|1|6 model days; Vetil/Kaustby, Dunkars bridge; long edge, exact course uncertain
+edge|siikajoki|pulkkila|90|9|main|1|4.5 model days; via Limingo and Frantsila; upper Siikajoki crossing provisional
+edge|pulkkila|idensalmi|115|12|poor|1|6 model days; poor highway via Salahmi, road ruined by rain in 1808; Virta bridge at the eastern end
+edge|narpes|kauhajoki|60|8|poor|0|4 model days; poor cross road via Östermark; exact course uncertain
+edge|idensalmi|kuopio|80|8|main|0|4 model days; Toivala position folded into Kuopio
+edge|karstula|saarijarvi|45|6|poor|0|3 model days; towards the later Russian depot at Saarijärvi
+edge|saarijarvi|kuopio|175|19|poor|0|9.5 model days; one compressed edge via Koivisto, Rautalampi and Suonenjoki; far beyond magazine reach in one step; provisional compression
+edge|etseri|keuru|60|8|poor|0|4 model days; towards Jyväskylä off map; inland roads short of supply and shelter
+edge|virdois|ruovesi|35|5|poor|1|2.5 model days; Ruovesi bridges burned by partisans later in the summer
+edge|ruovesi|tammerfors|70|8|poor|0|4 model days; lack of stores closed this line in March 1808
+edge|kauhajoki|tavastkyro|125|17|poor|0|8.5 model days; long inland road via Nummijärvi; artillery and train on one forest road
+edge|tavastkyro|tammerfors|40|4|main|0|2 model days; last stretch of the Kauhajoki-Kyro-Tammerfors line
+edge|lappfjard|bjorneborg|95|14|poor|1|7 model days; very poor coastal post road, no proper road Björneborg-Kristinestad in a contemporary account; no bridge over the Kumo river; artillery/train should be penalised beyond the days

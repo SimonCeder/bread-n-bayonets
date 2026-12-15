@@ -1,0 +1,203 @@
+# Bread and Bayonets: Ostrobothnia 1808 - scenario, evening of 28 April 1808
+# First slice: 29 April to 30 June 1808. See docs/DATA_SOURCES.md for sources,
+# midpoints, scaling and every provisional value.
+# Strength intervals in the research are entered at their midpoint; named Swedish
+# battalions/squadrons are the 15 April return scaled proportionally to the brigade
+# field midpoint. Quality 1..5 provisional: 4 jaeger/light, 3 regular, 2 raw or
+# remnants, 1 armed peasants. Ammo is abstract points, 100 = full basic load for a
+# column, provisional. Fatigue is 0..100, 0 fresh, provisional. foodDays provisional
+# unless the note says otherwise.
+# param|key|value|note
+param|startDate|1808-04-29|first day of turn 1; the setup is the evening of 28 April, turn 1 is 29-30 April
+param|endDate|1808-06-30|first playable slice
+param|turnDays|2|2-day order turns, 4 half-day steps
+param|iceOutDate|1808-06-01|Botnian ice often not gone until the turn of May-June; exact 1808 dates for Uleåborg/Vasa unverified; provisional
+param|landingFromDate|1808-06-15|practical landings belong to mid-June onwards; provisional
+param|mudUntil|1808-05-31|spring thaw and floods made roads impassable for weeks in April-May; provisional end date
+param|mudFactor|1.35|travel-time multiplier in the mud season; provisional, calibrated down from 1.5 on 2026-12-15 because light columns historically still got through (Sandels Pulkkila-Kuopio in seven days in the worst mud, which even this does not reproduce); see docs/MEASUREMENTS.md
+param|shipRations|50000|one 73-ton ship is about 215 wagon loads, roughly 50000 full rations at 1.45 kg
+param|wagonLoadKg|340|two-horse wagon, summer load
+param|rationKg|1.45|Swedish regulation daily ration, about 1.45 kg
+param|supplyKneeDays|3|magazine stage falloff knee: a wagon delivers about half its load at 3 days one way
+param|supplyStopDays|6|practical stop: at 6 days one way transport eats itself
+param|largeParishBakePerDay|4000|a large parish baked more than 120000 rations in a month
+param|fieldBakeryRationsPerDay|14340|regulation field-bakery capacity on paper; in practice only about a tenth of the bread came from field bakeries
+param|brigadeMen|2500|brigade and smaller pays no column-length penalty; about 5000 pays roughly a quarter half-day at bridges, a main body about a half half-day
+# doctrine|side|key|value|note
+# Same engine, different values. cashShare = share of procurement paid in cash,
+# selfSupply = share of the ration the soldiers find locally themselves,
+# coercion = 0..1 pressure the side can put on a district, pacificationCap =
+# 0..1 ceiling on forced local extraction before willingness collapses.
+doctrine|swedish|carryDays|5|about five days at the unit, two carried by the soldier
+doctrine|swedish|transportedShare|1.0|the full official ration had to be transported
+doctrine|swedish|cashShare|0.10|only about a tenth of the 1808 allocation was in cash
+doctrine|swedish|selfSupply|0.0|food in kind from magazines; cash self-help only when lines broke
+doctrine|swedish|coercion|0.4|provisional; own population, receipts paid years later or never
+doctrine|swedish|pacificationCap|0.7|provisional extraction ceiling
+doctrine|swedish|scoutFactor|1.2|provisional; peasants informed the Swedish command and offered guides, a real intelligence advantage from the start
+doctrine|russian|carryDays|10|ten days of need at the units as a rule
+doctrine|russian|transportedShare|0.6|official ration barely 700 g against the Swedish 1.45 kg, about 50-65 percent; midpoint 0.6
+doctrine|russian|cashShare|0.5|high, at times nearly everything; provisional midpoint value
+doctrine|russian|selfSupply|0.4|artels, purchase, trade and theft made up the rest of the ration; complement of transportedShare
+doctrine|russian|coercion|0.8|provisional; the occupying power's threats were more credible
+doctrine|russian|pacificationCap|0.85|provisional extraction ceiling; pacification still capped plunder because the long lines needed the population
+doctrine|russian|scoutFactor|0.9|provisional; hostile population, couriers and transport columns unsafe on the inland edges, gross strength misjudgements
+# magazine|side|node|grain|bread|ammo|throughputPerDay|note
+# Grain and bread in rations. Stocks are provisional model values: grain was rarely
+# the bottleneck, milling/baking/transport throughput was; the whole Swedish magazine
+# system held barely a day of bread in surplus April-September.
+magazine|swedish|uleaborg|600000|25000|600|7000|main magazine, planned for 10000 men for three months but stocks dwindling and crisis in early May; bread low, throughput is the bottleneck; provisional stocks
+magazine|russian|pulkkila|40000|30000|120|1500|large magazine; Sandels took supplies equal to 500 cartloads, about 117000 rations if all food, entered lower because fodder and stores were included; provisional stocks
+magazine|russian|kuopio|120000|30000|300|3000|base magazine and hospital; provisional stocks
+magazine|russian|tammerfors|150000|30000|300|3500|base magazine, Rajevskij was to base himself here; provisional stocks, low confidence for April
+magazine|russian|perho|8000|5000|40|1000|depot taken by Fieandt 8 June; low confidence for 28 April; provisional stocks
+magazine|russian|gamlakarleby|15000|8000|60|2500|magazine unverified in the research; provisional, low confidence
+# No April magazines at Lappo, Virdois, Saarijarvi, Vasa or Bjorneborg: the Russian
+# Tammerfors-Virdois-Lappo magazines were built up during the summer, Saarijarvi
+# became a depot with Vlastov in late June, and the Swedish stores at Bjorneborg
+# had been evacuated in March. Swedish March orders for magazines at Ruovesi,
+# Alavo and Lappo are not counted as stocked.
+# column|id|side|name|commander|node|edgeTo|edgeProgressHalfDays|foodDays|ammo|fatigue|note
+# unit|columnId|type|name|men|guns|quality|note
+column|hq_klingspor|swedish|HQ Klingspor / Adlercreutz|Klingspor|siikajoki|-|0|4|80|20|Limingo/Lumijoki folded into Siikajoki; supply-bound; about 370 men
+unit|hq_klingspor|infantry|Tavastehus staff company|127|0|3|15 April return scaled to about 370
+unit|hq_klingspor|infantry|Björneborg staff company|117|0|3|15 April return scaled
+unit|hq_klingspor|infantry|Nyland staff company|126|0|3|15 April return scaled
+column|brigade1_palmfelt|swedish|1st Brigade|Palmfelt|uleaborg|siikajoki|4|4|80|30|Lumijoki/coast north of Siikajoki; edge position provisional; field 2200-2500, midpoint 2350; sick, mud season
+unit|brigade1_palmfelt|infantry|Åbo life battalion|485|0|3|15 April return scaled to field midpoint
+unit|brigade1_palmfelt|infantry|Åbo lieutenant-colonel battalion|483|0|3|15 April return scaled
+unit|brigade1_palmfelt|infantry|Åbo rusthåll battalion|487|0|3|15 April return scaled
+unit|brigade1_palmfelt|jaeger|Nyland jaeger battalion (2 companies)|153|0|4|15 April return scaled
+unit|brigade1_palmfelt|infantry|Nyland infantry battalion (3 companies)|367|0|3|15 April return scaled
+unit|brigade1_palmfelt|cavalry|Nyland dragoons (2 squadrons)|183|0|3|15 April return scaled
+unit|brigade1_palmfelt|artillery|Finnish artillery|192|9|3|8-10 guns, midpoint 9; provisional
+column|brigade2_dobeln|swedish|2nd Brigade|Döbeln|siikajoki|-|0|3.5|70|45|foremost towards the enemy; field 2000-2300 after Siikajoki, midpoint 2150; battle-worn, high morale
+unit|brigade2_dobeln|infantry|Björneborg life battalion|485|0|3|15 April return scaled to field midpoint
+unit|brigade2_dobeln|infantry|Björneborg lieutenant-colonel battalion (3 companies)|380|0|3|15 April return scaled
+unit|brigade2_dobeln|infantry|Björneborg rusthåll battalion|455|0|3|15 April return scaled
+unit|brigade2_dobeln|infantry|Österbotten life battalion|599|0|3|15 April return scaled
+unit|brigade2_dobeln|cavalry|Nyland dragoons, 4th squadron|61|0|3|15 April return scaled
+unit|brigade2_dobeln|cavalry|Nyland dragoons, 5th squadron|72|0|3|15 April return scaled
+unit|brigade2_dobeln|artillery|4th light 6-pounder battery and 2 guns|98|8|3|8 guns in the research
+column|brigade3_gripenberg|swedish|3rd Brigade|Gripenberg|siikajoki|-|0|4|80|30|Siikajoki or the edge towards Uleåborg; entered at Siikajoki; field 1900-2100, midpoint 2000; sick
+unit|brigade3_gripenberg|infantry|Tavastehus life battalion (3 companies)|369|0|3|15 April return scaled to field midpoint
+unit|brigade3_gripenberg|infantry|Tavastehus lieutenant-colonel battalion|458|0|3|15 April return scaled
+unit|brigade3_gripenberg|jaeger|Tavastehus jaeger battalion|448|0|4|15 April return scaled
+unit|brigade3_gripenberg|infantry|Nyland lieutenant-colonel battalion|363|0|3|15 April return scaled
+unit|brigade3_gripenberg|cavalry|Nyland dragoons, 6th-8th squadrons|210|0|3|15 April return scaled
+unit|brigade3_gripenberg|artillery|Brigade artillery|152|9|3|8-10 guns, midpoint 9; exact number unverified; provisional
+column|brigade4_cronstedt|swedish|4th Brigade (Savolax)|Cronstedt|siikajoki|-|0|3.5|70|35|main body at Revolax, two battalions at Temmes, Ehrenroth towards Olkijoki, all folded into Siikajoki; 2400-2700 including detachments, midpoint 2550; 95 casualties at Revolax
+unit|brigade4_cronstedt|infantry|Savolax infantry (4 half-battalions)|903|0|3|aggregated: 2-company half-battalions of about 200-300, no individual strengths; 15 April return scaled
+unit|brigade4_cronstedt|jaeger|Savolax jaegers (3 half-battalions)|728|0|4|aggregated; 15 April return scaled
+unit|brigade4_cronstedt|jaeger|Karelian jaegers (2 battalions)|574|0|4|aggregated; 15 April return scaled
+unit|brigade4_cronstedt|cavalry|Karelian dragoons (1 squadron)|118|0|3|15 April return scaled
+unit|brigade4_cronstedt|artillery|Savolax artillery company and Finnish artillery|227|10|3|probably 8-12 pieces, midpoint 10; at least 4 3-pounders in the columns at Revolax; provisional
+column|brigade5_sandels|swedish|5th Brigade|Sandels|siikajoki|pulkkila|3|2|60|25|Frantsila on the Kuopio road, nearer Siikajoki; exact place 28 April unverified, edge position provisional; mobile part 1400-1700, midpoint 1550; light; 36 rounds per man and two days of provisions before Pulkkila
+unit|brigade5_sandels|infantry|Västerbotten life battalion|485|0|3|15 April return scaled to the mobile midpoint
+unit|brigade5_sandels|infantry|Österbotten lieutenant-colonel battalion|397|0|3|15 April return scaled
+unit|brigade5_sandels|infantry|Kajana battalion|273|0|3|15 April return scaled
+unit|brigade5_sandels|jaeger|Savolax jaeger battalion|251|0|4|15 April return scaled
+unit|brigade5_sandels|cavalry|Karelian dragoons (1 squadron)|92|0|3|15 April return scaled
+unit|brigade5_sandels|artillery|Brigade artillery|52|4|3|4 guns; about 760-800 men with 2 guns attacked at Pulkkila
+column|uleaborg_garrison|swedish|Uleåborg garrison|unknown|uleaborg|-|0|5|80|10|1200-1500, midpoint 1350, low-medium confidence; newly raised, low combat value in April-May; depot guns unquantified, entered as 0; provisional
+unit|uleaborg_garrison|infantry|Vasa regiment (new)|697|0|2|newly raised; historically joined Sandels in June with a 6-pounder battery; 15 April return scaled
+unit|uleaborg_garrison|infantry|Uleåborg battalion|246|0|2|Österbotten new cadre; 15 April return scaled
+unit|uleaborg_garrison|militia|Sea militia / båtsmän battalion|336|0|2|15 April return scaled
+unit|uleaborg_garrison|cavalry|Sveaborg squadron men|71|0|2|15 April return scaled; provisional type
+# Russian northern corps total is source-based: 4760 foot, 587 horse, 19 guns
+# including Bulatov's remnants. The split into Kulnev, Rajevskij and Tuchkov's
+# main body below is provisional but reconciles exactly to that total.
+column|kulnev|russian|Kulnev's vanguard|Kulnev|siikajoki|brahestad|1|5|60|45|evacuated Siikajoki 28 April; 600-900, midpoint 750, low-medium confidence; edge position provisional; beaten at Siikajoki
+unit|kulnev|jaeger|Jaegers|450|0|4|aggregated provisional split of the corps total
+unit|kulnev|cavalry|Grodno hussars|150|0|3|aggregated provisional split
+unit|kulnev|cossack|Cossacks|110|0|3|aggregated provisional split
+unit|kulnev|artillery|Horse artillery|40|3|3|2-4 guns, midpoint 3; provisional
+column|tuchkov_main|russian|Tuchkov's main body|Tuchkov|brahestad|-|0|6|70|40|retreat orders, Finnish drivers mutinous; remainder of 4760 foot, 587 horse and 19 guns after Kulnev and Rajevskij; provisional split, total high confidence
+unit|tuchkov_main|infantry|Sevsk (2 battalions)|700|0|3|aggregated provisional; 1063 rank and file on 20 March
+unit|tuchkov_main|infantry|Kaluga (2 battalions)|600|0|3|aggregated provisional; 890 on 20 March
+unit|tuchkov_main|jaeger|23rd jaegers (2 battalions)|500|0|4|aggregated provisional; 674 on 20 March
+unit|tuchkov_main|jaeger|24th jaegers, Turchaninov (2 battalions)|500|0|4|aggregated provisional; 722 on 20 March
+unit|tuchkov_main|infantry|Perm and Mogilev remnants|550|0|2|aggregated provisional; Bulatov lost 642 men and 4 guns at Revolax
+unit|tuchkov_main|cavalry|Grodno hussars|100|0|3|aggregated provisional split of 587 horse
+unit|tuchkov_main|cossack|Cossacks|97|0|3|aggregated provisional split of 587 horse
+unit|tuchkov_main|artillery|Corps artillery|150|11|3|19 guns total less Kulnev 3 and Rajevskij 5; provisional split
+column|rajevskij|russian|Rajevskij's column|Rajevskij|brahestad|-|0|6|70|35|subordinate column in the same node, a game split; 12 companies, 1 hussar squadron, 40 cossacks, 5 guns in the research; men provisional
+unit|rajevskij|jaeger|26th jaeger battalion|400|0|4|412 rank and file in 3 companies on 20 March; provisional
+unit|rajevskij|infantry|Velikolutsk (5 companies)|450|0|3|aggregated provisional
+unit|rajevskij|jaeger|2nd jaegers (3 companies)|330|0|4|aggregated provisional
+unit|rajevskij|cavalry|Grodno hussars (1 squadron)|90|0|3|provisional
+unit|rajevskij|cossack|Cossacks|40|0|3|40 in the research
+unit|rajevskij|artillery|Column artillery|90|5|3|5 guns in the research; men provisional
+column|obuhov|russian|Obuhov at Pulkkila|Obuhov|pulkkila|-|0|10|80|15|about 400, sources 320-500; isolated with the magazine; the only significant Russian grouping between the Swedish army and Kuopio
+unit|obuhov|infantry|Mogilev (2 companies)|320|0|3|aggregated provisional split of about 400
+unit|obuhov|cossack|Cossacks|60|0|3|aggregated provisional split
+unit|obuhov|artillery|Magazine gun|20|1|3|1 gun in the research
+column|kuopio_garrison|russian|Kuopio garrison|unknown|kuopio|-|0|10|60|20|about 300, roughly half sick or wounded; magazine and hospital; guns unverified, entered as 0; provisional
+unit|kuopio_garrison|infantry|Mixed garrison and sick|300|0|2|aggregated; half sick or wounded, hence quality 2; provisional
+column|perho_post|russian|Perho post|unknown|perho|-|0|8|60|15|about 100 of Perm with a depot, attested 8 June, low confidence for 28 April; provisional
+unit|perho_post|infantry|Perm detachment|100|0|3|spread over three farms in June; provisional for April
+column|gamlakarleby_guard|russian|Gamla Karleby guard|unknown|gamlakarleby|-|0|8|60|15|small guard, townspeople attacked it and took 53 muskets; strength unquantified in the research; provisional 60, low confidence
+unit|gamlakarleby_guard|infantry|Magazine guard|60|0|2|provisional, low confidence
+column|nykarleby_picket|russian|Nykarleby picket|unknown|nykarleby|-|0|7|60|15|25 hussars and 20 cossacks placed in Nykarleby parish on 29 April to enforce transport duty; entered at start; provisional timing
+unit|nykarleby_picket|cavalry|Hussars|25|0|3|25 in the research
+unit|nykarleby_picket|cossack|Cossacks|20|0|3|20 in the research
+column|vasa_post|russian|Vasa post|unknown|vasa|-|0|8|60|15|small garrison or post, exact unit unverified; Demidov's 1488 infantry in June were reinforced from the main army and must not be moved back to April; provisional 100, low confidence
+unit|vasa_post|infantry|Unidentified post|100|0|2|provisional, low confidence
+column|narpes_post|russian|Närpes post|unknown|narpes|-|0|7|60|15|cossack post in Orlov-Denisov's area; strength unquantified; provisional 40, low confidence
+unit|narpes_post|cossack|Cossacks|40|0|3|provisional, low confidence
+column|orlov_denisov|russian|Orlov-Denisov|Orlov-Denisov|lappfjard|-|0|7|70|20|watched Vasa-Kristinestad with 2 squadrons of life cossacks, 1 dragoon squadron and 1 jaeger company; 350-450, midpoint 400; Kristinestad folded into Lappfjärd; dispersed coast watch
+unit|orlov_denisov|cossack|Life cossacks (2 squadrons)|180|0|3|aggregated provisional split of the midpoint
+unit|orlov_denisov|cavalry|Dragoons (1 squadron)|90|0|3|aggregated provisional split
+unit|orlov_denisov|jaeger|Jaeger company|110|0|4|aggregated provisional split
+unit|orlov_denisov|artillery|Attached guns|20|1|3|0-2 guns, midpoint 1; provisional
+column|bjorneborg_garrison|russian|Björneborg garrison|unknown|bjorneborg|-|0|10|80|15|1 battalion and cavalry, 600-900, midpoint 750, low confidence; Bagration's main body off map towards Åbo, Nystad and Raumo; provisional
+unit|bjorneborg_garrison|infantry|Battalion (Neva or jaegers, unverified)|600|0|3|aggregated provisional, low confidence
+unit|bjorneborg_garrison|cavalry|Cavalry|110|0|3|aggregated provisional, low confidence
+unit|bjorneborg_garrison|artillery|Attached guns|40|3|3|2-4 guns, midpoint 3; provisional
+column|tammerfors_garrison|russian|Tammerfors garrison|unknown|tammerfors|-|0|10|80|15|2 companies, 200-300, midpoint 250, low confidence; the July garrison was 2 companies; guns unverified, entered as 0; provisional
+unit|tammerfors_garrison|infantry|2 companies|250|0|3|aggregated provisional, low confidence
+# reinforcement|date|side|columnId|name|commander|node|note
+# runit|columnId|type|name|men|guns|quality|note
+# May-June only. 11000 Russian reinforcements reached Finland in May; on this map
+# that is Barclay's corps and the 14th Division regiments, the rest stayed in the
+# south. Sveaborg fell 3 May but the siege corps was partly used elsewhere, so no
+# separate column. Vlastov was detached from Barclay, so Barclay's 6000 rank and
+# file are partitioned 4300 + 1700 here to avoid double counting. The Vasa regiment
+# joining Sandels in June is already in the Uleåborg garrison, and Vegesack's Lemo
+# landing 19-20 June is an off-map diversion, so neither is a reinforcement.
+reinforcement|1808-06-01|swedish|fieandt|Fieandt's detachment|Fieandt|kalajoki|formed 1 June at Himango, folded into Kalajoki, with 200 Tavastehus men; grew to 654 with 2 guns by 27 June, growth not modelled; the 200 are a detachment from the main army and are not deducted from Gripenberg, a known small double count; provisional
+runit|fieandt|jaeger|Tavastehus detachment|200|0|4|200 at formation; 120-130 peasants recruited later at Kivijärvi/Perho are not included; provisional type
+reinforcement|1808-06-01|russian|petrovsk|Petrovsk regiment|unknown|tammerfors|14th Division reinforcement to the 5th/21st in May-June, with Rajevskij at Lappo 14 July; exact arrival date unverified; provisional date and guns
+runit|petrovsk|infantry|Petrovsk (2 battalions)|1040|0|3|about 1000-1200 per regiment, midpoint 1100 including artillery; provisional
+runit|petrovsk|artillery|Attached guns|60|4|3|provisional, guns unattested
+reinforcement|1808-06-15|russian|barclay|Barclay's corps, main body|Barclay de Tolly|kuopio|S:t Michel 26 May, Kuopio taken about 20 June; entered on the map at Kuopio 15 June as the approaching corps; 6000 rank and file of an intended 7500, less Vlastov's 1700; regiment list is a secondary order of battle; provisional date, split and guns
+runit|barclay|infantry|Nisov|700|0|3|6th Division; aggregated provisional
+runit|barclay|infantry|Reval|700|0|3|6th Division; aggregated provisional
+runit|barclay|jaeger|3rd jaegers|600|0|4|6th Division; aggregated provisional
+runit|barclay|infantry|Life grenadiers (2 battalions)|800|0|4|guard; aggregated provisional
+runit|barclay|jaeger|Guard jaeger battalion|400|0|4|aggregated provisional
+runit|barclay|infantry|Garrison battalions|500|0|2|aggregated provisional
+runit|barclay|cavalry|Guard uhlans|200|0|3|aggregated provisional
+runit|barclay|cossack|Cossacks|150|0|3|aggregated provisional
+runit|barclay|artillery|Guard artillery|250|12|3|provisional, guns unattested
+reinforcement|1808-06-20|russian|pernau|Pernau regiment|unknown|tammerfors|14th Division reinforcement in May-June; exact arrival date and later station less certain than Petrovsk; provisional date and guns
+runit|pernau|infantry|Pernau (2 battalions)|1040|0|3|about 1000-1200 per regiment, midpoint 1100 including artillery; provisional
+runit|pernau|artillery|Attached guns|60|4|3|provisional, guns unattested
+reinforcement|1808-06-24|swedish|bergenstrahle|Bergenstråhle's landing corps|Bergenstråhle|vasa|landed north of Vasa 24/25 June, shipped from Umeå 14 June and held a week by headwind; nearer 1100 men and 4 guns, Russian figures higher, plus 200-300 armed peasants; fixed arrival, landing place should be a player choice within a window later
+runit|bergenstrahle|infantry|Jämtland battalion|380|0|3|aggregated provisional split of about 1100
+runit|bergenstrahle|infantry|Västerbotten battalion|380|0|3|aggregated provisional split
+runit|bergenstrahle|infantry|Vargering battalion|280|0|2|aggregated provisional split
+runit|bergenstrahle|artillery|Landing artillery|60|4|3|4 guns in the research
+runit|bergenstrahle|militia|Armed peasants|250|0|1|200-300, midpoint 250; provisional
+reinforcement|1808-06-28|russian|vlastov|Vlastov's detachment|Vlastov|saarijarvi|3 regiments including Azov, from Barclay via Saarijärvi to Lintulaks in late June; 1400-2000, midpoint 1700, later reinforced to about 3100 by 11 July; historically a Russian player choice within a historical frame; provisional date, split and guns
+runit|vlastov|infantry|Azov|600|0|3|aggregated provisional
+runit|vlastov|infantry|Second regiment (unidentified)|500|0|3|aggregated provisional
+runit|vlastov|infantry|Third regiment (unidentified)|400|0|3|aggregated provisional
+runit|vlastov|cossack|Cossacks|100|0|3|aggregated provisional
+runit|vlastov|artillery|Attached artillery|100|6|3|provisional, guns unattested
+# sea|side|node|fromDate|rationsPerWeek|note
+# One scheduled line in v1. Imports from southern Sweden were too small and too
+# late, and regular Swedish sea supply to the Ostrobothnian harbours began 5 July,
+# outside this slice; other ports are control-dependent and are not scheduled here.
+# Russian sea transport ran along the south coast to Helsingfors, off map.
+sea|swedish|uleaborg|1808-06-01|50000|about one 73-ton ship a week after the ice; provisional rate, historically too small and too late

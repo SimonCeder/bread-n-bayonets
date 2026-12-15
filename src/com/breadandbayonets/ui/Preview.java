@@ -17,8 +17,10 @@ import java.nio.file.Path;
  * checking that the counters and names are actually readable).
  *
  * <pre>
- *   ./run.sh preview [--seed 1808] [--out preview.png]
+ *   ./run.sh preview [--seed 1808] [--out preview.png] [--days N]
  *                    [--view omniscient|swedish|russian] [--data data]
+ * --days first plays that many days AI against AI, each side from its own
+ * view, so the picture is a legally reachable position, never a staged one.
  * </pre>
  * The default is the omniscient start position, both armies on the map. The same
  * {@link MapRenderer} draws the window, so what is checked here is what is played.
@@ -32,13 +34,14 @@ public final class Preview {
         System.setProperty("java.awt.headless", "true");
         long seed = 1808;
         Path out = Path.of("preview.png"), data = Path.of("data");
-        String viewName = "omniscient";
+        String viewName = "omniscient"; int days = 0;
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--seed" -> seed = Long.parseLong(args[++i]);
                 case "--out" -> out = Path.of(args[++i]);
                 case "--data" -> data = Path.of(args[++i]);
                 case "--view" -> viewName = args[++i];
+                case "--days" -> days = Integer.parseInt(args[++i]);
                 default -> {
                     if (args[i].endsWith(".png")) out = Path.of(args[i]);
                     else seed = Long.parseLong(args[i]);
@@ -46,6 +49,16 @@ public final class Preview {
             }
         }
         Game game = Game.load(data, seed);
+        boolean needOrders = true;
+        for (int i = 0; i < days * 2 && !game.finished(); i++) {
+            if (needOrders) {
+                for (Side side : Side.values())
+                    game.submitOrders(side, Opponent.ai().ordersFor(game.viewFor(side)));
+                needOrders = false;
+            }
+            Views.TurnResult r = game.executeHalfDay();
+            if (r.stoppedForContact() || game.halfDaysRemainingInTurn() == 4) needOrders = true;
+        }
         Views.SideView view = viewName.equalsIgnoreCase("omniscient")
                 ? game.omniscientView() : game.viewFor(Side.parse(viewName));
         BufferedImage image = render(view, viewName.equalsIgnoreCase("omniscient")
@@ -74,7 +87,8 @@ public final class Preview {
         g.drawString("Bread and Bayonets: Ostrobothnia 1808", 36, 58);
         g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 25));
         g.setColor(new Color(0x5C5340));
-        g.drawString("Start position · turn " + view.turn() + " begins "
+        g.drawString((view.turn() == 1 && view.halfDayInTurn() == 0 ? "Start position" : "Position")
+                + " · turn " + view.turn() + " begins "
                 + GamePanel.DATE.format(view.date()) + " · " + subtitle, 38, 102);
         Graphics2D map = (Graphics2D) g.create(0, HEADER, WIDTH, mapHeight);
         renderer.paint(map, WIDTH, mapHeight, 1, 0, 0);

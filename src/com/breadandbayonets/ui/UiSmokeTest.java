@@ -2,6 +2,7 @@ package com.breadandbayonets.ui;
 
 import com.breadandbayonets.core.Game;
 import com.breadandbayonets.core.NodeDef;
+import com.breadandbayonets.core.Mission;
 import com.breadandbayonets.core.Order;
 import com.breadandbayonets.core.Side;
 import com.breadandbayonets.core.Views;
@@ -93,6 +94,15 @@ public final class UiSmokeTest {
         panel.selectColumn(column.id());
         check(panel.infoText().contains("Food carried") && panel.infoText().contains("Units"),
                 "selection panel shows food, ammunition, fatigue, orders and units");
+        check(panel.infoText().contains("effective baking")
+                        && panel.infoText().contains("Here, halted")
+                        && panel.infoText().contains("Here, on the march")
+                        && panel.infoText().contains("Limiting factor")
+                        && panel.infoText().contains("of your men"),
+                "bread panel shows effective baking, sharing, halted/marching balance and the bottleneck");
+        panel.hover(destination);
+        check(panel.status().contains("road days") && panel.status().contains("There"),
+                "hover says what the destination district can do, or that it is unknown: " + panel.status());
         panel.click(new MapRenderer.Hit(null, null, destination));
         Views.ColumnView ordered = panel.currentView().column(column.id());
         check(destination.equals(ordered.destinationNodeId()),
@@ -107,6 +117,20 @@ public final class UiSmokeTest {
             ImageIO.write(shot, "png", Path.of(args[0]).toFile());
             System.out.println("  wrote panel screenshot " + Path.of(args[0]).toAbsolutePath());
         }
+
+        // Detach: size/mission in the panel, objective on the map, no unit picker.
+        panel.selectColumn(column.id());
+        check(panel.detachProblem(column.id(), 200) == null,
+                "a brigade at a node may detach 200 men");
+        check(panel.detachProblem("hq_klingspor", 200) != null,
+                "a headquarters of a few hundred may not");
+        panel.beginDetach(200, Mission.VANGUARD, Order.Composition.LIGHT);
+        panel.click(new MapRenderer.Hit(null, null, destination));
+        check(panel.currentView().columns().stream().anyMatch(c -> column.id().equals(c.parentColumnId())
+                        && c.mission() == Mission.VANGUARD && c.men() == 200 && c.guns() == 0),
+                "clicking the objective shed a 200-man vanguard without guns");
+        check(panel.infoText().contains("Detachment") && panel.infoText().contains("Parent"),
+                "selection panel shows mission and parent");
 
         // Time passes, with the AI playing the Russians from their own view.
         int turn = panel.currentView().turn();

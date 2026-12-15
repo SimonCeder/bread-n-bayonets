@@ -16,6 +16,7 @@ UNIT_TYPES = {"infantry", "jaeger", "cavalry", "cossack", "artillery", "militia"
 FIELDS = {
     "node": 11, "edge": 8, "param": 4, "doctrine": 5, "magazine": 8,
     "column": 12, "unit": 8, "reinforcement": 8, "runit": 8, "sea": 6,
+    "subcommander": 5,
 }
 errors = []
 
@@ -126,7 +127,7 @@ def main():
         if reached != set(nodes):
             err("network.txt", f"graph not connected, unreached: {sorted(set(nodes) - reached)}")
 
-    params, doctrine, magazines = {}, {}, []
+    params, doctrine, magazines, subcommanders = {}, {}, [], []
     columns, reinforcements, units, runits, sea = {}, {}, defaultdict(list), defaultdict(list), []
     for where, p in scen:
         kind = p[0]
@@ -207,6 +208,12 @@ def main():
             check_date(where, from_date)
             num(where, "rationsPerWeek", rations, lo=0)
             sea.append((side, node, from_date))
+        elif kind == "subcommander":
+            _, cid, name, quality, _ = p
+            num(where, "subcommander quality", quality, integer=True, lo=1, hi=5)
+            if not name:
+                err(where, "subcommander without a name")
+            subcommanders.append((where, cid, name))
         else:
             err(where, f"{kind} does not belong in scenario.txt")
 
@@ -227,7 +234,7 @@ def main():
             check_date("scenario.txt", params[key])
     for side in SIDES:
         for key in ("carryDays", "transportedShare", "cashShare", "selfSupply",
-                    "coercion", "pacificationCap", "scoutFactor"):
+                    "coercion", "pacificationCap", "scoutFactor", "volunteerFactor"):
             if (side, key) not in doctrine:
                 err("scenario.txt", f"missing doctrine {side} {key}")
 
@@ -243,6 +250,9 @@ def main():
                   f"{sum(u[3] for u in units[c])} guns, {len(units[c])} units")
     print(f"magazines {magazines}")
     print(f"sea {sea}")
+    for where, cid, name in subcommanders:
+        if cid not in columns and cid not in reinforcements:
+            err(where, f"subcommander references unknown column {cid}")
     for cid, (side, name, when, node) in sorted(reinforcements.items(), key=lambda kv: kv[1][2]):
         print(f"reinforcement {when} {side} {cid} at {node}: "
               f"{sum(u[2] for u in runits[cid])} men, {sum(u[3] for u in runits[cid])} guns")

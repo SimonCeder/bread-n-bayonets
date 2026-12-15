@@ -107,6 +107,7 @@ final class MapRenderer {
         String commander = c.commander() == null ? "" : c.commander().trim();
         if (!commander.isEmpty() && !commander.equalsIgnoreCase("unknown"))
             return c.name().startsWith("HQ") ? "HQ " + commander : commander;
+        if (c.detachment()) return c.name().replaceAll("(?i) detachment$", "") + " det.";
         String[] words = c.name().trim().split("\\s+");
         String last = words[words.length - 1];
         return words.length == 1 ? c.name()
@@ -618,6 +619,7 @@ final class MapRenderer {
     }
 
     private void paintCounter(Graphics2D m, Views.ColumnView c, Rectangle2D.Double r, boolean selected) {
+        if (c.detachment()) r = new Rectangle2D.Double(r.x + 7, r.y + 2, r.width - 14, r.height - 4);
         RoundRectangle2D.Double box = new RoundRectangle2D.Double(r.x, r.y, r.width, r.height, 7, 7);
         m.setColor(new Color(40, 32, 18, 80));
         m.fill(new RoundRectangle2D.Double(r.x + 1.6, r.y + 2.2, r.width, r.height, 7, 7));
@@ -654,6 +656,12 @@ final class MapRenderer {
         m.setColor(CREAM);                                       // preparation pips
         for (int i = 0; i < Math.round(c.preparation()); i++)
             m.fill(new Rectangle2D.Double(r.x + r.width - 10 - i * 7, r.y + 4, 5, 5));
+        if (c.detachment()) {                                   // mission mark
+            m.setColor(CREAM);
+            m.fill(new Ellipse2D.Double(r.x + r.width - 8, r.y - 6, 15, 15));
+            m.setColor(INK); m.setFont(PILL_FONT);
+            m.drawString(c.mission().name().substring(0, 1), (float) (r.x + r.width - 4.5), (float) (r.y + 5.5));
+        }
         if (c.hungerFraction() > 0.03) {
             m.setColor(new Color(0xD64533));
             m.fill(new Ellipse2D.Double(r.x + r.width - 9, r.y - 5, 14, 14));
@@ -711,7 +719,8 @@ final class MapRenderer {
             new LegendItem("report", "enemy report"), new LegendItem("main", "main road"),
             new LegendItem("poor", "poor road"), new LegendItem("bridge", "bridge / ferry"),
             new LegendItem("magazine", "magazine"), new LegendItem("port", "port"),
-            new LegendItem("food", "food days carried"), new LegendItem("days", "road days"));
+            new LegendItem("food", "food days carried"), new LegendItem("days", "road days"),
+            new LegendItem("detachment", "detachment (V/R/S/G)"));
 
     /** Legend in screen coordinates, wrapped to the given width. Returns its height. */
     static double paintLegend(Graphics2D g, double x, double y, double width, float fontSize) {
@@ -755,6 +764,16 @@ final class MapRenderer {
                 g.setColor(INK);
                 g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 1).deriveFont(fontSize));
                 g.drawString("?", (float) (x + w / 2 - fontSize * 0.18), (float) (y + fontSize * 1.12));
+            }
+            case "detachment" -> {
+                RoundRectangle2D.Double box = new RoundRectangle2D.Double(x + w * 0.12, y + 4, w * 0.76, h - 4, 5, 5);
+                g.setColor(SWEDISH); g.fill(box);
+                g.setColor(INK); g.setStroke(new BasicStroke(1f)); g.draw(box);
+                g.setColor(CREAM);
+                g.fill(new Ellipse2D.Double(x + w * 0.78, y, fontSize * 0.72, fontSize * 0.72));
+                g.setColor(INK);
+                g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 1).deriveFont(fontSize * 0.62f));
+                g.drawString("V", (float) (x + w * 0.78 + fontSize * 0.16), (float) (y + fontSize * 0.56));
             }
             case "main" -> {
                 g.setColor(new Color(0x6E573C));

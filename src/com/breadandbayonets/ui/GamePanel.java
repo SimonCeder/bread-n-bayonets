@@ -4,10 +4,11 @@ import com.breadandbayonets.core.EdgeDef;
 import com.breadandbayonets.core.Game;
 import com.breadandbayonets.core.GameEvent;
 import com.breadandbayonets.core.MarchMode;
+import com.breadandbayonets.core.Mission;
 import com.breadandbayonets.core.NodeDef;
 import com.breadandbayonets.core.Order;
 import com.breadandbayonets.core.Side;
-import com.breadandbayonets.core.Supply;
+import com.breadandbayonets.core.SupplyForecast;
 import com.breadandbayonets.core.Views;
 
 import javax.swing.BorderFactory;
@@ -45,8 +46,9 @@ import java.util.Locale;
  * game comes from a {@link Views.SideView}, everything it does to the game is an
  * {@link Order} through {@code Game.submitOrders}, and time passes only through
  * {@code executeHalfDay()} / {@code executeTurn()}. There are no game rules here:
- * distances shown are the network's nominal road days and supply reach is the
- * engine's own {@link Supply#falloff}, both labelled as such.
+ * distances shown are the network's nominal road days and the bread figures
+ * are {@link SupplyForecast}, the same view-only arithmetic the AI reasons
+ * with, labelled as an estimate.
  *
  * <p>The human plays the chosen side and sees that side's view (the enemy only as
  * scouting reports). The other side is the AI, nobody, or a second human in
@@ -69,6 +71,9 @@ final class GamePanel extends JPanel {
     private Views.SideView view;
     private String selectedColumn, selectedNode, selectedReport, hoverNode;
     private MarchMode chosenMode = MarchMode.NORMAL;
+    private boolean detachArmed; private int detachMen = 200;
+    private Mission detachMission = Mission.VANGUARD;
+    private Order.Composition detachComposition = Order.Composition.LIGHT;
     /** Ask the automated opponent again: turn start, or after a battle stopped time. */
     private boolean opponentNeedsOrders = true;
 
@@ -222,7 +227,7 @@ final class GamePanel extends JPanel {
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, selection, logScroll);
         split.setPreferredSize(new Dimension(384, 800));
         split.setResizeWeight(0.58);
-        split.setDividerLocation(530);
+        split.setDividerLocation(600);   // the bread balance should be readable without scrolling
         return split;
     }
 
@@ -284,7 +289,7 @@ final class GamePanel extends JPanel {
         refresh("New game, seed " + seed + ". Evening of 28 April 1808; turn 1 is 29–30 April.");
     }
 
-    private void clearSelection() { selectedColumn = selectedNode = selectedReport = null; }
+    private void clearSelection() { selectedColumn = selectedNode = selectedReport = null; detachArmed = false; }
 
     void selectColumn(String id) {
         Views.ColumnView c = view.column(id);
@@ -329,6 +334,17 @@ final class GamePanel extends JPanel {
         if (hit.nodeId() != null) {
             Views.ColumnView c = selectedColumn == null ? null : view.column(selectedColumn);
             boolean ownNode = c != null && !c.onEdge() && c.nodeId().equals(hit.nodeId());
+            if (detachArmed && c != null && controllable(c) && !view.finished()) {
+                detachArmed = false;
+                submit(c, Order.detach(c.id(), new Order.DetachSpec(detachMen, detachComposition,
+                        detachMission, hit.nodeId(), MarchMode.LIGHT)),
+                        c.name() + " detaches " + detachMen + " men ("
+                                + detachMission.name().toLowerCase(Locale.ENGLISH) + ") toward "
+                                + nodeName(hit.nodeId()) + ".");
+                view.columns().stream().filter(x -> c.id().equals(x.parentColumnId()))
+                        .findFirst().ifPresent(x -> selectColumn(x.id()));
+                return;
+            }
             if (c != null && controllable(c) && !view.finished() && !ownNode) {
                 orderMoveTo(hit.nodeId());
                 return;
@@ -350,12 +366,28 @@ final class GamePanel extends JPanel {
         NodeDef n = view.network().node(nodeId);
         if (c != null && controllable(c) && !( !c.onEdge() && c.nodeId().equals(nodeId))) {
             double roadDays = view.network().distanceDays(nodeId, c.position());
+            Views.SideView fv = forecastView(c);
+            Views.ColumnView fc = fv.column(c.id());
+            SupplyForecast.Balance b = fc == null ? null
+                    : SupplyForecast.balance(fv, fc, nodeId, false);
+            String there = b == null ? ""
+                    : !b.known() ? " There: district stocks unknown (" + MapRenderer.men((int) b.paperBakePerDay())
+                            + "/day on paper), " + MapRenderer.men(b.menSharingDistrict()) + " of your men would share it."
+                    : " There, halted: effective baking " + MapRenderer.men((int) b.districtBudgetPerDay())
+                            + "/day shared by " + MapRenderer.men(b.menSharingDistrict()) + " of your men, balance "
+                            + signed(b.netPerDay()) + "/day (" + b.limitingFactor() + ").";
             statusLabel.setText("March " + MapRenderer.shortName(c) + " to " + n.name() + ": "
                     + MapRenderer.days(roadDays) + " road days (nominal; mud, fatigue, bridges and "
-                    + "march mode change it), food carried " + oneDecimal(c.foodDays()) + " days.");
+                    + "march mode change it), food carried " + oneDecimal(c.foodDays()) + " days." + there);
         } else {
+            Views.NodeView known = view.knownNodes().get(nodeId);
             statusLabel.setText(n.name() + " — " + n.kind() + (n.port() ? ", port" : "")
-                    + ", bakes about " + MapRenderer.men((int) n.bakePerDay()) + " rations a day.");
+                    + (known == null
+                       ? ", bakes " + MapRenderer.men((int) n.bakePerDay()) + " rations a day on paper; stocks unknown."
+                       : ", effective baking " + MapRenderer.men((int) (n.bakePerDay()
+                               * (0.5 + 0.5 * known.will() / 100.0))) + " a day ("
+                               + MapRenderer.men((int) n.bakePerDay()) + " on paper), "
+                               + MapRenderer.men((int) known.capacity()) + " ration-days left."));
         }
     }
 
@@ -373,11 +405,25 @@ final class GamePanel extends JPanel {
                 strength and an age. "Omniscient (debug)" shows you everything and lets you
                 order both sides; the AI still sees only its own reports.
 
-                Supply is the game. The pill on a counter is food days carried. Magazines
-                deliver less the further the wagons go, and nothing at all beyond about six
-                road days; districts bake only so much a day, and half as much for a column
-                on the march, so an army that never halts goes hungry. Spring mud slows the
-                roads and the ice keeps ships out until around June.
+                A column at a node can shed one detachment (100-500 men, no guns):
+                pick size, composition and mission in the selection panel, press
+                "Detach, then click objective", and click a node. Vanguards and raids
+                go ahead of the parent, screens watch a road and refuse a superior
+                force, garrisons hold a node. Small parties are hard to report, eat
+                on the road and may surprise an unwarned garrison or be joined by
+                local volunteers; they are also fragile, and a beaten isolated
+                column can occasionally be captured. A detachment that meets its
+                parent at a node rejoins it.
+
+                Supply is the game. The pill on a counter is food days carried. Three numbers
+                to hold on to: a coastal district feeds about one brigade halted and about
+                half a brigade on the march, however many brigades stand in it (the panel
+                shows the effective baking, who shares it and the daily balance, not the
+                paper figure); magazines deliver nothing beyond about six road days; and a
+                prepared corps in a town is worth roughly twice its headcount to an attacker
+                who has just marched. Light march sheds the train to 60% of carry at the
+                start of every marching half-day. Ammunition rides the magazine line only.
+                Spring mud slows the roads and the ice keeps ships out until around June.
 
                 Wheel zooms towards the cursor, dragging pans, right-click or Esc deselects.
                 Clicking a node with nothing selected inspects it.""",
@@ -453,6 +499,48 @@ final class GamePanel extends JPanel {
         buttons.add(prepare);
         buttons.add(deselect);
         controls.add(buttons);
+        if (!c.detachment()) buildDetachControls(c);
+    }
+
+    /** Size, preset and mission, then the objective on the map. No unit picker. */
+    private void buildDetachControls(Views.ColumnView c) {
+        JLabel label = new JLabel("Detachment (no guns, one per column):");
+        label.setBorder(BorderFactory.createEmptyBorder(4, 2, 2, 2));
+        controls.add(label);
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        row.setAlignmentX(0);
+        JComboBox<Integer> size = new JComboBox<>(new Integer[]{100, 150, 200, 300, 400, 500});
+        size.setSelectedItem(detachMen);
+        size.setToolTipText("Men");
+        JComboBox<String> mission = new JComboBox<>(
+                new String[]{"Vanguard", "Raid", "Screen", "Garrison"});
+        mission.setSelectedIndex(detachMission.ordinal() - 1);
+        JComboBox<String> composition = new JComboBox<>(
+                new String[]{"Light troops", "Balanced", "Foot"});
+        composition.setSelectedIndex(detachComposition.ordinal());
+        JButton detach = new JButton(detachArmed ? "Click the objective node…" : "Detach, then click objective");
+        Runnable update = () -> {
+            detachMen = (Integer) size.getSelectedItem();
+            detachMission = Mission.values()[mission.getSelectedIndex() + 1];
+            detachComposition = Order.Composition.values()[composition.getSelectedIndex()];
+            String problem = game.detachProblem(c.id(), detachMen);
+            detach.setEnabled(problem == null);
+            detach.setToolTipText(problem == null
+                    ? "Then click the objective node on the map" : problem);
+        };
+        size.addActionListener(e -> update.run());
+        mission.addActionListener(e -> update.run());
+        composition.addActionListener(e -> update.run());
+        detach.addActionListener(e -> {
+            detachArmed = true;
+            refresh("Detach " + detachMen + " men from " + c.name() + ": click the objective node.");
+        });
+        update.run();
+        row.add(size); row.add(mission); row.add(composition);
+        controls.add(row);
+        JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        row2.setAlignmentX(0); row2.add(detach);
+        controls.add(row2);
     }
 
     // ------------------------------------------------------------------ panels
@@ -488,6 +576,12 @@ final class GamePanel extends JPanel {
          .append(MapRenderer.men(men)).append("</b> men");
         if (!view.enemyReports().isEmpty())
             b.append("<br>Enemy reports: <b>").append(view.enemyReports().size()).append("</b>");
+        long shortOfBread = view.columns().stream()
+                .filter(c -> (omniscient() || c.side() == humanSide) && c.foodDays() < 1.0).count();
+        if (shortOfBread > 0)
+            b.append("<br><font color='#B03030'><b>").append(shortOfBread)
+             .append(shortOfBread == 1 ? " column" : " columns")
+             .append(" under one food day</b></font>");
         b.append("<br><br><b>Magazines</b>");
         for (Views.MagazineView m : view.magazines())
             b.append("<br>").append(esc(nodeName(m.nodeId())))
@@ -522,6 +616,13 @@ final class GamePanel extends JPanel {
          .append(fatigueWord(c.fatigue())).append(")");
         if (c.preparation() > 0)
             b.append("<br>Preparation: ").append(oneDecimal(c.preparation())).append(" of 3");
+        if (c.detachment()) {
+            b.append("<br>Detachment: <b>")
+             .append(esc(c.mission().name().toLowerCase(Locale.ENGLISH))).append("</b>");
+            if (c.missionNodeId() != null) b.append(" toward ").append(esc(nodeName(c.missionNodeId())));
+            Views.ColumnView parent = c.parentColumnId() == null ? null : view.column(c.parentColumnId());
+            if (parent != null) b.append("<br>Parent: ").append(esc(parent.name()));
+        }
         b.append("<br>Orders: <b>").append(esc(orderText(c))).append("</b>");
         if (c.destinationNodeId() != null) {
             double roadDays = view.network().distanceDays(c.destinationNodeId(), c.position());
@@ -540,32 +641,92 @@ final class GamePanel extends JPanel {
         return page(b.toString());
     }
 
-    /** Where this column's bread can come from, using the engine's own falloff. */
+    /** The side view whose doctrine is this column's own (the debug view's is not). */
+    private Views.SideView forecastView(Views.ColumnView c) {
+        return view.side() == null ? game.viewFor(c.side()) : view;
+    }
+    private static String signed(double d) {
+        return (d < 0 ? "−" : "+") + MapRenderer.men((int) Math.round(Math.abs(d)));
+    }
+    private String balanceLine(String label, Views.ColumnView c, SupplyForecast.Balance b) {
+        StringBuilder x = new StringBuilder("<br>").append(label).append(": district ")
+                .append(MapRenderer.men((int) Math.round(b.districtPerDay())));
+        if (b.selfSupplyPerDay() > 0.5)
+            x.append(" + self-supply ").append(MapRenderer.men((int) Math.round(b.selfSupplyPerDay())));
+        x.append(" + magazine ").append(MapRenderer.men((int) Math.round(b.magazinePerDay())))
+         .append(" = <b>").append(MapRenderer.men((int) Math.round(b.totalPerDay())))
+         .append(" a day</b> (");
+        if (b.netPerDay() < -0.5) {
+            x.append("<font color='#B03030'><b>").append(signed(b.netPerDay())).append(" a day</b></font>");
+            if (c.foodDays() > 0.05)
+                x.append(", train empty in about ")
+                 .append(oneDecimal(c.foodDays() * c.men() / -b.netPerDay())).append(" days");
+        } else x.append(signed(b.netPerDay())).append(" a day");
+        return x.append(")").toString();
+    }
+
+    /**
+     * Where this column's bread actually comes from: {@link SupplyForecast},
+     * the same view-only arithmetic the AI uses, never paper baking alone.
+     * An estimate — own columns where they stand, no unseen enemy eating
+     * from the same district, willingness as it is now.
+     */
     private String supplyHtml(Views.ColumnView c) {
-        Views.MagazineView best = null; double bestShare = 0, bestDays = 0;
-        for (Views.MagazineView m : view.magazines()) {
-            if (m.side() != c.side()) continue;
-            double days = view.network().distanceDays(m.nodeId(), c.position());
-            double share = Supply.falloff(days, view.params());
-            if (best == null || share > bestShare) { best = m; bestShare = share; bestDays = days; }
+        Views.SideView fv = forecastView(c);
+        Views.ColumnView fc = fv.column(c.id());
+        if (fc == null) fc = c;
+        String district = fv.network().nearestNode(fc.position());
+        NodeDef n = fv.network().node(district);
+        SupplyForecast.Balance halted = SupplyForecast.balance(fv, fc, district, false);
+        SupplyForecast.Balance marching = SupplyForecast.balance(fv, fc, district, true);
+        StringBuilder b = new StringBuilder("<br><br><b>Bread</b> — eats ")
+                .append(MapRenderer.men(c.men())).append(" a day, ")
+                .append(oneDecimal(c.foodDays())).append(" days carried (carry ")
+                .append(oneDecimal(fv.doctrine().carryDays())).append(")");
+        if (!halted.known()) {
+            b.append("<br>").append(esc(n.name())).append(" district: <b>stocks unknown</b> — ")
+             .append(MapRenderer.men((int) halted.paperBakePerDay()))
+             .append(" a day on paper is not income; ")
+             .append(MapRenderer.men(halted.menSharingDistrict()))
+             .append(" of your men draw on it now.");
+        } else {
+            b.append("<br>").append(esc(n.name())).append(" district: effective baking <b>")
+             .append(MapRenderer.men((int) Math.round(halted.districtBudgetPerDay())))
+             .append(" a day</b> at willingness ").append(Math.round(halted.will()))
+             .append(" (").append(MapRenderer.men((int) halted.paperBakePerDay())).append(" on paper), ")
+             .append("about ").append(MapRenderer.men((int) Math.round(halted.districtPoolPerDay())))
+             .append(" drawable together, shared by <b>")
+             .append(MapRenderer.men(halted.menSharingDistrict())).append(" of your men</b> (need ")
+             .append(MapRenderer.men(halted.menSharingDistrict())).append(" a day); ")
+             .append(MapRenderer.men((int) halted.capacityLeft())).append(" ration-days left");
+            if (halted.districtPoolPerDay() > 1)
+                b.append(", about ").append(oneDecimal(halted.capacityLeft() / halted.districtPoolPerDay()))
+                 .append(" days at that draw");
+            b.append(".");
+            b.append(balanceLine("Here, halted", c, halted));
+            b.append(balanceLine("Here, on the march", c, marching));
+            b.append("<br>Limiting factor halted: <b>").append(esc(halted.limitingFactor())).append("</b>");
+            if (halted.netPerDay() < -0.05 * c.men())
+                b.append(" <font color='#B03030'><b>— this district cannot feed it as things stand</b></font>");
         }
-        String district = view.network().nearestNode(c.position());
-        NodeDef n = view.network().node(district);
-        StringBuilder b = new StringBuilder("<br><br><b>Bread</b>");
-        if (best == null) b.append("<br>No magazine of its own side is known.");
-        else if (bestShare <= 0)
+        if (halted.magazineNodeId() == null) b.append("<br>No magazine of its own side is known.");
+        else if (halted.magazineFalloff() <= 0)
             b.append("<br><font color='#B03030'>Out of magazine reach</font> — ")
-             .append(esc(nodeName(best.nodeId()))).append(" is ")
-             .append(MapRenderer.days(bestDays)).append(" road days away, and wagons eat "
-                     + "the whole load before they arrive.");
+             .append(esc(nodeName(halted.magazineNodeId()))).append(" is ")
+             .append(MapRenderer.days(halted.magazineDistanceDays()))
+             .append(" road days away, and wagons eat the whole load before they arrive.");
         else
-            b.append("<br>").append(esc(nodeName(best.nodeId()))).append(", ")
-             .append(MapRenderer.days(bestDays)).append(" road days: about ")
-             .append(Math.round(bestShare * 100)).append("% of what is sent arrives as food.");
-        if (n != null)
-            b.append("<br>").append(esc(n.name())).append(" district bakes about ")
-             .append(MapRenderer.men((int) n.bakePerDay()))
-             .append(" rations a day (half as much for a column on the march).");
+            b.append("<br>Magazine ").append(esc(nodeName(halted.magazineNodeId())))
+             .append(" delivers about <b>")
+             .append(MapRenderer.men((int) Math.round(halted.magazinePerDay())))
+             .append(" a day</b> here (").append(MapRenderer.days(halted.magazineDistanceDays()))
+             .append(" road days, ").append(Math.round(halted.magazineFalloff() * 100))
+             .append("% of what is sent arrives, throughput shared).");
+        b.append("<br>Ammunition ").append(Math.round(c.ammo())).append("/100 — about ")
+         .append(oneDecimal(c.ammo() / 25.0)).append(" battles; it rides the magazine line only")
+         .append(halted.magazineFalloff() <= 0 ? ", so no resupply here." : ".");
+        b.append("<br><i>Estimate: your columns where they stand; movement and an unseen "
+                + "enemy will change it.</i>");
         return b.toString();
     }
 
@@ -573,13 +734,25 @@ final class GamePanel extends JPanel {
         StringBuilder b = new StringBuilder("<h2 style='margin:2px 0'>")
                 .append(esc(n.name())).append("</h2>");
         b.append(esc(n.kind())).append(n.port() ? " · port" : "");
-        b.append("<br><br>District bakes about <b>").append(MapRenderer.men((int) n.bakePerDay()))
-         .append("</b> rations a day");
         Views.NodeView known = view.knownNodes().get(n.id());
-        if (known != null)
-            b.append("<br>Food left in the district: ").append(MapRenderer.men((int) known.capacity()))
-             .append(" ration-days<br>Willingness: ").append(Math.round(known.will())).append(" / 100");
-        else b.append("<br><i>District stocks unknown — nobody of yours is there.</i>");
+        if (known != null) {
+            double effective = n.bakePerDay() * (0.5 + 0.5 * known.will() / 100.0);
+            int eating = view.columns().stream()
+                    .filter(c -> view.network().nearestNode(c.position()).equals(n.id()))
+                    .mapToInt(Views.ColumnView::men).sum();
+            b.append("<br><br>District effective baking <b>")
+             .append(MapRenderer.men((int) Math.round(effective)))
+             .append(" rations a day</b> (").append(MapRenderer.men((int) n.bakePerDay()))
+             .append(" on paper) — about that many men halted, half as many on the march, "
+                     + "before doctrine")
+             .append("<br>Food left in the district: ").append(MapRenderer.men((int) known.capacity()))
+             .append(" ration-days<br>Willingness: ").append(Math.round(known.will())).append(" / 100")
+             .append("<br>").append(omniscient() ? "Men" : "Your men").append(" drawing on it now: <b>")
+             .append(MapRenderer.men(eating)).append("</b>");
+        } else
+            b.append("<br><br>District bakes <b>").append(MapRenderer.men((int) n.bakePerDay()))
+             .append("</b> rations a day on paper — not income."
+                     + "<br><i>District stocks unknown — nobody of yours is there.</i>");
         for (Views.MagazineView m : view.magazines()) if (m.nodeId().equals(n.id()))
             b.append("<br><br><b>").append(sideName(m.side())).append(" magazine</b>")
              .append("<br>Bread ").append(MapRenderer.men((int) m.bread()))
@@ -655,4 +828,9 @@ final class GamePanel extends JPanel {
     void setOpponent(String name) { opponentCombo.setSelectedItem(name); }
     void setOmniscient(boolean on) { omniscientBox.setSelected(on); refresh(null); }
     void click(MapRenderer.Hit hit) { onClicked(hit, false); }
+    void hover(String nodeId) { onHovered(nodeId); }
+    String detachProblem(String columnId, int men) { return game.detachProblem(columnId, men); }
+    void beginDetach(int men, Mission mission, Order.Composition composition) {
+        detachMen = men; detachMission = mission; detachComposition = composition; detachArmed = true;
+    }
 }

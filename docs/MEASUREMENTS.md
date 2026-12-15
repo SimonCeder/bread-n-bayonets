@@ -1,7 +1,7 @@
 # Measurements — the four success criteria, 2026-12-15
 
 Everything below is rerunnable: `./run.sh measure` prints the full tables
-(criteria a–d, seeds 1–20), `./run.sh sim --seeds 20` the one-line games,
+(criteria a–f, seeds 1–20 and held-out 101–140), `./run.sh sim --seeds 20` the one-line games,
 `./run.sh sim 2 --decisions|--events|--trace` one game in detail, and
 `./run.sh aitest` the AI checks. No scripted stop exists in the engine or in
 these experiments; controlled setups are built by the tool editing a loaded
@@ -230,3 +230,265 @@ district against a prepared enemy and then marching on an empty train.
    for a human who disperses and stages properly.
 7. Barclay enters *at* Kuopio on 15 June (data compression), so if Sandels
    holds it there is an instant battle with no approach march to react to.
+
+## Detachments, surprise and capture — 2026-12-15 slice, measured honestly
+
+Implemented in the sketch's order: signature in scouting; detachments in core
+(ordinary columns, caps one per parent and four per side, 100–500 men, parent
+at least 800 and keeping 600, automatic LIGHT/BALANCED/FOOT presets, no guns,
+half march fatigue only — edge days, march speeds and `mudFactor` untouched);
+surprise as an information state; uncommon capture; volunteers as a doctrine
+parameter; AI both sides; UI. Named subcommanders are data (Malm only, where
+attested). `./run.sh measure` now prints section e for tuning seeds 1–20 and
+held-out seeds 101–140. Constants were tuned only on 1–20.
+
+**Signature alone** (final formula isolated in a scratch copy with detachments,
+surprise, capture and volunteers disabled and the old retreat blocking, seeds
+1–20): Kalajoki 20/20 median 8 May (baseline 20/20, 8 May); Kuopio taken in
+May 11/20 (9/20); coast baking pause 15/20 mean 2.4 days (19/20, 2.9); men at
+1 July Swedish 9,880 (10,108), Russian 14,302 (14,506); battles 19.8 (17.6);
+0 rejected orders. Size-blind scouting was hiding real friction: smaller
+columns and posts are now found later, so contact happens more often.
+
+| Sketch threshold | Seeds 1–20 | Held out 101–140 | Verdict |
+|---|---|---|---|
+| 1. Detachment fights at Kuopio before main body ≥12/20; taken by detachment 4–12/20 in 12–16 May | 8/20; 2 in window (3 at all, median 16 May) | 16/40; 0 in window (4 at all; one 17 May, rest June) | **Missed** |
+| 2. Brigade still arrives about when it did, median 19–21 May | first main-body Kuopio battle median 22 May; Idensalmi 13 May | 22 May; Idensalmi 14 May | **Missed by a day** (see note) |
+| 3. Kuopio Swedish by 23 May ≥14/20 | 5/20 | 14/40 | **Missed clearly** |
+| 4. Obuhov captured/dispersed/not at first Kuopio battle ≥10/20 | 6/20; captured 4/20 | 11/40; captured 8/40 | **Missed**; capture a minority |
+| 5. Complete surprise ≤ about 25% of battles, mostly detachments, reason in log | 31/543 (6%), 15 with a detachment; partial 10 | 92/1062 (9%), 53 with a detachment; partial 18 | Passed on rarity; "almost always a detachment" only half true (small scenario columns also surprise) |
+| 6. Baselines | Kalajoki 20/20 median 8 May; Vasa controlled experiment byte-for-byte the old numbers (−1,539 men, 62% unmet; brigade unharmed); coast pause 18/20 mean 2.6 days; men 9,535 / 13,692 | 40/40, 8 May; pause 38/40, 2.6 days; men 9,558 / 13,681 | Kalajoki/Vasa/pause passed; **men outside ±700** (Swedish −573/−550 inside, Russian −814/−825 outside) |
+| 7. Legality/determinism/caps | 20/20, 0 rejected, caps 20/20, fingerprints identical | 40/40, 0 rejected, caps 40/40 | Passed |
+| 8. Both sides detach ≥15/20; prisoners both sides | 20/20 and 20/20; prisoners 4,818 Swedish-taken, 4,359 Russian-taken | 40/40 and 40/40; 11,215 / 11,234 | Passed, but see capture below |
+| 9. No scenario name/date/node in core | SelfTest greps core for names and node ids; param date defaults made generic | same | Passed |
+
+Note on threshold 2: the sketch says "reaches Kuopio or Idensalmi with median
+19–21 May", which cannot be read literally — the baseline already reaches
+Idensalmi about 12 May. The table therefore judges the first main-body battle
+at Kuopio and reports Idensalmi separately.
+
+What actually happens, and why the coup is rarer than the sketch hoped:
+Malm is shed at Pulkkila when Sandels halts to bake, is joined by volunteers,
+and reaches Idensalmi about 9–10 May — where Obuhov usually is, prepared, with
+a gun. Complete surprise there is possible and does happen, but a fresh report
+in the last two days, or a partial/none roll, means 400 tired men lose to 400
+prepared men and the volunteers scatter. When he does get through, Obuhov
+usually retreats toward Kuopio ahead of him, so the garrison is rarely the
+300 sick alone. That is the model saying something defensible — historically
+Obuhov was caught at Pulkkila, and capture here was deliberately made uncommon
+at Simon's instruction (non-cut-off surrender capped at 12%, only at most 600
+men, never with 300 friendly men within a day) — but it is not the sketch's
+4–12/20 coup, and no constant was bent further to manufacture it. Kuopio by
+23 May also got worse, not better: Sandels is weaker while his detachment is
+away or beaten, and preparation (+45%) plus town still makes 660 defenders
+roughly a tired brigade's equal. The known preparation and combat-loss gaps
+above now dominate exactly as the sketch warned: battles rose 17.6 to 27.2
+(26.6 held out), and because the winner loses at least about 2.5% of everyone
+present, detachment and screen contacts bleed corps that brush them aside.
+That, plus capture, explains the men at 1 July; Swedish hunger losses are
+about unchanged (1,616/1,652 against 1,669).
+
+Capture, plainly: 31 surrender events and 19 pursuit-prisoner events in 20
+tuning games (65 and 20 in 40 held out), about 460 prisoners a game in total.
+Most of the weight is deterministic cut-off under the new point-to-point
+definition (a detachment on the other road now counts) and small posts, not
+the capped surrender roll — but if "not so common" means rarer than about one
+and a half surrenders a game, the cut-off clause is the lever to revisit, and
+Sandels himself is cut off and taken in some June games.
+
+AI detachments, honestly: Swedish 32 created in 20 games (4 lost, 24 rejoined,
+2,505 men lost in battle/capture), Russian 66 (5 lost, 46 rejoined, 1,717);
+held out 77 (11 lost, 59 rejoined, 6,413) and 132 (6 lost, 91 rejoined,
+2,085). The Russian AI screens a lot and mostly gets its screens back; the
+Swedish AI pays real men for vanguards that often fail. Volunteers raised
+9,721 Swedish and 0 Russian in 20 games (22,049/0 held out), volunteer battle
+losses 562/1,401 — several detachments in several districts, each capped and
+expiring, but the aggregate is large and worth Simon's eye.
+
+## Nykarleby: supply accounting, a bread forecast and rarer capture — 2026-12-15
+
+Simon playtested the prototype and found the coast a trap rather than a
+choice: split up and the food ran out at Nykarleby anyway, and what was split
+could not push the Russians back. He was right. The diagnosis was run on a
+copy of the prototype (`28f07d0`, before detachments), same seeds 1–20 for
+every variant, with transparent human-proxy policies for the four coast
+brigades (split one to a district, two brigades massed, a historical pause
+and then two brigades, and others) beside AI against AI. Those policy numbers
+below are the prototype's, kept separate from the integrated AI numbers at
+the end; the policies are reproducible stress tests, not optimal play.
+
+What was wrong, in short:
+
+1. **Uleåborg's magazine does not reach.** Falloff is zero at six road days;
+   Kalajoki is 7.5, Nykarleby 14.5. There are no forward magazines, no stage
+   chain, and the only sea line runs from 1 June to Uleåborg, where stock was
+   never the bottleneck.
+2. **Districts are finite and the enemy eats first.** Nykarleby bakes 4,160 a
+   day on paper but 3,224 at its starting willingness, 3,063 to halted
+   Swedish columns together, half that on the march. Two brigades of 4,150
+   men were about 900 rations a day short in a fresh district, before
+   willingness fell; after twenty days of the Russian north corps there,
+   23,907 of 116,000 capacity and willingness 24 remained.
+3. **Russian self-supply bypassed the baking budget.** The 5,347-man north
+   corps could take the district's 3,224 a day officially and about 1,906
+   more as self-supply — some 159% of the budget — so it could stand
+   concentrated, prepare, and eat the district out without hunger losses
+   (AI baseline hunger losses 1,669 Swedish against 48 Russian a game).
+   District sharing was also per column, not per man: a 370-man headquarters
+   drew like a brigade, and two moving columns could draw a halted
+   district's full budget.
+4. **Concentration and preparation finished it.** The Russian AI kept
+   Tuchkov, Rajevskij and Kulnev on one axis, often 4,300–4,500 men at
+   Nykarleby at preparation 3 (+45%, reached in a day and a half), where
+   historically about 1,400 men held the place in June. Two fresh Swedish
+   brigades had 0.45 of the strength needed before random; the Swedish AI
+   "managed" the coast only by arriving with 0.02 food days at fatigue 94
+   and letting retreat thresholds, not battles, move the Russians. A human
+   who paused historically was punished irreversibly: the district emptied
+   and no inflow made waiting an investment. The UI meanwhile showed paper
+   baking, so 4,150 men in a "4,160" district looked supplied.
+
+Variants measured on the prototype, seeds 1–20. "Held" is Swedish men at
+Nykarleby and no Russian, 24 June / 1 July; the historical policy is shown
+by whether it reached Nykarleby at all.
+
+| Variant | Split held | Two brigades held | Historical reached |
+|---|---:|---:|---:|
+| baseline | 0/20 / 1/20 | 0/20 / 2/20 | 0/20 |
+| sea (controlled June lines, an upper test) | 0/20 / 2/20 | 0/20 / 2/20 | 0/20 |
+| preparation (six days to max, +24%) | 0/20 / 0/20 | 0/20 / 1/20 | 0/20 |
+| per-man sharing only | 0/20 / 1/20 | 0/20 / 2/20 | 0/20 |
+| self-supply in budget only | 20/20 / 20/20 | 20/20 / 20/20 | 1/20 |
+| **accounting (both)** | **20/20 / 20/20** | **20/20 / 20/20** | **12/20** |
+| accounting + 35% soldier-baking allowance | 4/20 / 17/20 | 4/20 / 17/20 | 0/20 |
+| sea + accounting | 20/20 / 20/20 | 20/20 / 20/20 | 11/20 |
+| sea + preparation + accounting | 20/20 / 20/20 | 20/20 / 20/20 | 7/20 |
+
+Self-supply in the budget is the driver; sharing alone made the Swedes worse
+by removing their exploit while leaving the Russian bypass. Accounting is the
+clean version, and mass still costs: all four brigades staged to Nykarleby
+held it, at 2,850 Swedish hunger losses a game against split's 2,268. The
+historical pause stayed hard — 12/20 reached, median 25 June, 3.46 food days
+and fatigue 19 — which is the difference between impossible and difficult,
+not a solved June. Causality, plainly: the concentrated Russian corps can no
+longer eat nearly in full from one district, so it gives ground for food
+earlier. That does not by itself recreate the historical 24 June battle;
+Russian dispersion and a sensible detachment left at Nykarleby are still
+missing, and in the integrated AI games below there are almost no battles
+there at all.
+
+### Applied, and deliberately not applied
+
+Applied exactly as measured, pool formula untouched (one unused local
+removed, tests rerun): district shares per man, moving columns at half
+weight, doctrine extraction as a weight on the pool — an all-Swedish halted
+district draws 0.95 of nominal budget, an all-Russian one 1.15 — unused
+shares redistributed, and self-supply limited to what is left of the same
+nominal half-day budget. No map data, march speed or paper baking changed.
+Tests cover one brigade, two, and two plus a headquarters drawing the same
+total; two moving columns drawing half; official draw plus self-supply never
+exceeding the pool in a scarce district; redistribution from an almost-full
+train; and the controlled Vasa experiment.
+
+Not applied, because they are separate design choices and not Simon's to have
+made silently: the preparation correction (arithmetically justified, weak
+alone), June sea volume to held harbours (the test doubled scheduled June
+sea rations; regular historical sea supply to Ostrobothnian harbours is
+reported from 5 July in the project sources, and shipping should probably be
+a limited pool the player allocates), and forward magazines, which do not
+exist yet in any form. A +35% soldier-baking allowance was measured and was
+too generous with the present districts and AI; if an allowance returns it
+should be an explicit doctrine parameter, measured again.
+
+The bread panel now uses `core/SupplyForecast`, one view-only arithmetic
+shared with the AI: effective baking against paper, willingness, capacity
+left and days at that draw, own men sharing the district and their need, the
+selected column's expected district, self-supply and magazine rations a day
+halted and on the march with the net balance and days until the train is
+empty, magazine delivered a day or out of reach, ammunition in battles, and
+an explicit limiting factor. Hovering a destination says what its district
+can do or that its stocks are unknown; the node panel shows effective baking
+and who is drawing on it. Hidden information is preserved — an unknown
+district is unknown, not its initial data — and the AI's estimates are the
+same forecast against the full ration, self-supply included, where before it
+compared official income with the transported share only. Limitations, honestly:
+one day's arithmetic with own columns where they stand, so an unseen enemy in
+the district, movement and falling willingness will change it; no march
+simulation with an arrival date, food and fatigue on arrival yet; and no
+last-observed district state, so a district the player has left is forgotten
+rather than remembered with a date. The AI still has older approximations
+around the forecast (how much food a leg wants, capacity days, best magazine
+falloff for ammunition), but its income and need are no longer a second copy.
+
+### Capture, tightened
+
+Simon's instruction was that taking prisoners should not be so common. The
+detachments slice measured 31 surrender and 19 pursuit events in 20 games,
+about 460 prisoners a game; integrated accounting before this fix was 28 and
+11, 484 a game, most of the weight deterministic cut-off. Instrumenting those
+games showed why: at two-road nodes any enemy on a neighbouring node or the
+nearer half of a road counted, of any size. A brigade beaten by a corps, with
+a 280-man detachment a day down one road and a garrison four days away at the
+other end, surrendered whole; a vanguard beaten by a headquarters did the
+same because brigades stood one and a half and three days away. Now a road is
+sealed, for deterministic surrender, only by an enemy within a day of the
+beaten column and at least half its men (`captureCutoffDays`,
+`captureCutoffShare`); a column with every road occupied somewhere but none
+sealed breaks out down the weakest road and fights the blocker when met,
+instead of dispersing. The isolated-surrender roll also counted distant
+roads as closed and ran at up to 12% every battle half-day — nearly 9% on
+average over 259 eligible checks in 20 games, contact repeating — so closed
+roads there are close ones and the roll is halved, capped at 6%. Kuopio was
+not chased through commoner capture, and it shows below.
+
+After: seeds 1–20, 10 cut-off events (2,082 men), 12 beaten and isolated
+(2,530), 19 pursuit (1,056), **283 prisoners a game**; held out 101–140, 18
+(4,261), 24 (5,136), 25 (1,066), **262 a game**. Cut-off events are not fewer
+than the 9 before the fix in the tuning set, but they are small and close at
+hand — 2,082 men against 5,911, no brigade given up to a detachment and a
+distant garrison. About one surrender a game, mostly detachments and posts,
+is still a judgement for Simon, not a finding.
+
+### Integrated measurements
+
+`./run.sh measure` sections e and f, accounting, forecast AI and capture
+together. Constants were tuned only on seeds 1–20; 101–140 were not tuned on.
+SelfTest 113 checks, AiSelfTest 36, UI smoke 30, all passing.
+
+| Sketch threshold | Seeds 1–20 | Held out 101–140 | Verdict |
+|---|---|---|---|
+| 1. Detachment fights at Kuopio first ≥12/20; taken by detachment 4–12/20 in 12–16 May | 3/20; 0 at all | 10/40; 3 at all (all late June), 0 in window | **Missed, worse than the detachments slice** (8/20, 2 in window) |
+| 2. Brigade about when it did, median 19–21 May | first main-body Kuopio battle 20 May; Idensalmi 14 May | 21 May; 14 May | Passed |
+| 3. Kuopio Swedish by 23 May ≥14/20 | 5/20 | 14/40 | **Missed clearly** |
+| 4. Obuhov captured/absent ≥10/20 | 2/20; captured 1/20 | 5/40; captured 2/40 | **Missed** |
+| 5. Complete surprise ≤ about 25% | 34/576 (6%), 16 with a detachment; partial 12 | 62/1038 (6%), 38 with a detachment; partial 22 | Passed on rarity |
+| 6. Baselines | Kalajoki 20/20 median 8 May; Vasa −1,565 men, 63% unmet, brigade unharmed there and at Lappfjärd; coast pause 17/20 mean 3.0 days; men 10,093 / 13,948 | 40/40, 8 May; pause 33/40, 3.4 days; men 9,979 / 13,962 | Kalajoki/Vasa passed; **pause count missed by one** (want 18/20), men inside about ±700 |
+| 7. Legality/determinism/caps | 20/20, 0 rejected, caps 20/20, fingerprints identical | 40/40, 0 rejected, caps 40/40 | Passed |
+| 8. Both sides detach; prisoners both sides | 20/20 and 20/20; 2,097 Swedish-taken, 3,571 Russian-taken | 40/40 and 40/40; 4,840 / 5,623 | Passed |
+| 9. No scenario name/date/node in core | SelfTest greps core | same | Passed |
+
+The coup regressed and no constant was bent to hide it. Two measured reasons
+at least: Sandels' main body now fights at Kuopio on 20–21 May rather than
+22, so a detachment has less room to be first, and Obuhov, captured in 4/20
+before, is captured in 1/20 now that capture is uncommon, so he is usually
+there. Preparation and combat-loss scaling still dominate: battles are 28.8
+a game in the tuning set and 26.0 held out, Swedish battle losses 2,100 /
+2,012, and volunteers raised are still large in aggregate (11,396 in 20
+games, 22,864 in 40).
+
+The coast in AI against AI, first coast brigade, is not the human-proxy
+result and should not be read as it. Seeds 1–20: Kalajoki 20/20 median 8 May
+(0.00 food days, fatigue 85), Gamla Karleby 20/20 21 May (0.27, 89),
+Jakobstad 20/20 30 May (0.37, 82), **Nykarleby 20/20 median 5 June (0.99 food
+days, fatigue 57)**, Lappo 16/20 17 June; Nykarleby Swedish-held 16/20 at the
+end of 24 June and 18/20 at the end, 4 battles there in 20 games, max Russian
+men there mean 4,373. Hunger losses 1,530 Swedish against 316 Russian.
+Held out: Nykarleby 40/40 median 4 June but only 0.15 food days at fatigue
+81, held 32/40 and 34/40, **no battles there in 40 games**, hunger 1,781
+against 387. So accounting made the district arithmetic honest and the
+human-proxy advance playable, and Russian hunger is now visible where it was
+48 a game, but the AI still advances too fast and too hungry by accepting an
+empty train and triggering retreats. That, Russian dispersion, preparation,
+forward magazines or player-directed shipping, a march forecast with an
+arrival date, and last-observed districts are the open work; none was
+smuggled into this integration.

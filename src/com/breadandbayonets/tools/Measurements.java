@@ -24,7 +24,7 @@ public final class Measurements {
     private static Scenario real;
 
     public static void main(String[] args) throws Exception {
-        Path data = Path.of(args.length > 0 ? args[0] : "data");
+        Path data = Path.of(args.length > 0 && !args[0].startsWith("--") ? args[0] : "data");
         networkText = Files.readString(data.resolve("network.txt"), StandardCharsets.UTF_8);
         scenarioText = Files.readString(data.resolve("scenario.txt"), StandardCharsets.UTF_8);
         real = DataLoader.parse(networkText, scenarioText);
@@ -35,6 +35,13 @@ public final class Measurements {
         vasa();
         himanko(runs);
         aiVsAi(runs);
+        detachments(runs, "seeds 1-20 (tuning)");
+        coast(runs, "seeds 1-20 (tuning)");
+        if (List.of(args).contains("--tuning-only")) return;
+        List<Driver.Run> heldOut = new ArrayList<>();
+        for (long seed = 101; seed <= 140; seed++) heldOut.add(Driver.aiVsAi(new Game(real, seed)));
+        detachments(heldOut, "seeds 101-140 (held out; never tuned on)");
+        coast(heldOut, "seeds 101-140 (held out; never tuned on)");
     }
 
     // ---- a: Kalajoki and Kuopio in May ------------------------------------
@@ -177,7 +184,8 @@ public final class Measurements {
     private static List<String[]> pauseEpisodes(Driver.Run r) {
         Map<String, List<Driver.LoggedDecision>> byCol = new LinkedHashMap<>();
         for (Driver.LoggedDecision d : r.decisions)
-            byCol.computeIfAbsent(d.columnId(), k -> new ArrayList<>()).add(d);
+            if (!d.reason().startsWith("detaches "))
+                byCol.computeIfAbsent(d.columnId(), k -> new ArrayList<>()).add(d);
         List<String[]> out = new ArrayList<>();
         Pattern at = Pattern.compile("baking pause at (\\w+):");
         for (var e : byCol.entrySet()) {
@@ -256,6 +264,244 @@ public final class Measurements {
             System.out.printf(Locale.ROOT, "determinism seed %d: %s (fingerprint %d chars)%n",
                     seed, a.equals(b) ? "identical" : "DIFFERENT", a.length());
         }
+    }
+
+
+    // ---- e: detachments, surprise, capture --------------------------------
+    private static boolean swedishDetachment(Driver.Run r, String id) {
+        Column c = r.game.state().column(id);
+        return id.contains("_det") && (c == null || c.side() == Side.SWEDISH)
+                && !id.startsWith("tuchkov") && !id.startsWith("rajevskij")
+                && !id.startsWith("petrovsk") && !id.startsWith("barclay")
+                && !id.startsWith("vlastov") && !id.startsWith("pernau");
+    }
+    private static void detachments(List<Driver.Run> runs, String label) {
+        int n = runs.size();
+        System.out.println("\n== e. Detachments, surprise, capture, " + label);
+        int detFightFirst = 0, takenWindow = 0, takenAtAll = 0, swedishBy23 = 0;
+        int obuhovAbsent = 0, obuhovCaptured = 0, kalajokiMay = 0, coastPauseGames = 0;
+        int finished = 0, errors = 0, capsOk = 0, swDetachGames = 0, ruDetachGames = 0;
+        int battles = 0, complete = 0, completeDetachment = 0, partial = 0;
+        List<LocalDate> takenDates = new ArrayList<>(), mainBattle = new ArrayList<>(),
+                idensalmi = new ArrayList<>(), kalajoki = new ArrayList<>();
+        List<Double> swMen = new ArrayList<>(), ruMen = new ArrayList<>(), battleCounts = new ArrayList<>();
+        List<Integer> coastDays = new ArrayList<>();
+        long[] created = new long[2], lost = new long[2], merged = new long[2], detLosses = new long[2],
+                prisoners = new long[2], volunteers = new long[2], volLost = new long[2];
+        int surrenderEvents = 0, pursuitEvents = 0, swHunger = 0;
+        for (Driver.Run r : runs) {
+            Game g = r.game;
+            errors += r.orderErrors.size(); if (g.finished()) finished++;
+            LocalDate detBattle = null, main = null;
+            for (Driver.BattleObs b : r.battleObs) {
+                battles++;
+                if (b.message().contains("complete surprise")) {
+                    complete++;
+                    if (b.columnIds().stream().anyMatch(id -> id.contains("_det"))) completeDetachment++;
+                }
+                if (b.message().contains("partial surprise")) partial++;
+                if (!"kuopio".equals(b.nodeId())) continue;
+                if (detBattle == null && b.columnIds().stream().anyMatch(id -> swedishDetachment(r, id)))
+                    detBattle = b.date();
+                if (main == null && b.columnIds().contains("brigade5_sandels")) main = b.date();
+            }
+            if (main != null) mainBattle.add(main);
+            if (detBattle != null && (main == null || detBattle.isBefore(main))) detFightFirst++;
+            LocalDate taken = null; boolean by23 = false, caps = true;
+            for (Driver.HalfDayObs h : r.halfDayObs) {
+                for (Side side : Side.values()) {
+                    var active = h.columns().stream().filter(c -> c.side() == side
+                            && c.parentColumnId() != null).toList();
+                    if (active.size() > 4) caps = false;
+                    Map<String, Long> perParent = new HashMap<>();
+                    active.forEach(c -> perParent.merge(c.parentColumnId(), 1L, Long::sum));
+                    if (perParent.values().stream().anyMatch(x -> x > 1)) caps = false;
+                }
+                boolean swAt = h.columns().stream().anyMatch(c -> c.side() == Side.SWEDISH
+                        && !c.onEdge() && c.nodeId().equals("kuopio"));
+                boolean ruAt = h.columns().stream().anyMatch(c -> c.side() == Side.RUSSIAN
+                        && !c.onEdge() && c.nodeId().equals("kuopio"));
+                boolean detAt = h.columns().stream().anyMatch(c -> c.side() == Side.SWEDISH
+                        && c.detachment() && !c.onEdge() && c.nodeId().equals("kuopio"));
+                if (taken == null && detAt && !ruAt && h.magazines().get("kuopio") == Side.SWEDISH)
+                    taken = h.date();
+                if (!h.date().isAfter(LocalDate.of(1808, 5, 23)) && swAt && !ruAt
+                        && h.magazines().get("kuopio") == Side.SWEDISH) by23 = true;
+            }
+            if (caps) capsOk++;
+            if (by23) swedishBy23++;
+            if (taken != null) {
+                takenAtAll++; takenDates.add(taken);
+                if (!taken.isBefore(LocalDate.of(1808, 5, 12)) && !taken.isAfter(LocalDate.of(1808, 5, 16)))
+                    takenWindow++;
+            }
+            Driver.BattleObs firstKuopio = r.battleObs.stream()
+                    .filter(b -> "kuopio".equals(b.nodeId())).findFirst().orElse(null);
+            boolean captured = g.state().log().stream().anyMatch(e -> "obuhov".equals(e.columnId())
+                    && e.message().contains("surrenders"));
+            if (captured) obuhovCaptured++;
+            Column ob = g.state().column("obuhov");
+            if (captured || ob == null || !ob.alive() && firstKuopio == null
+                    || firstKuopio != null && !firstKuopio.columnIds().contains("obuhov")) obuhovAbsent++;
+            LocalDate id = dateAt(r, "brigade5_sandels", "idensalmi");
+            if (id != null) idensalmi.add(id);
+            LocalDate best = null;
+            for (var e : r.firstAt.entrySet()) {
+                Column c = g.state().column(e.getKey());
+                if (e.getKey().contains("_det") || e.getKey().equals("fieandt")
+                        || e.getKey().equals("hq_klingspor") || c == null || c.side() != Side.SWEDISH) continue;
+                LocalDate d = e.getValue().get("kalajoki");
+                if (d != null && (best == null || d.isBefore(best))) best = d;
+            }
+            if (best != null) { kalajoki.add(best); if (best.getMonthValue() <= 5) kalajokiMay++; }
+            boolean coast = false;
+            for (String[] e : pauseEpisodes(r))
+                if (e[0].startsWith("brigade") && !e[0].contains("sandels") && !e[0].contains("_det")
+                        && List.of("brahestad", "kalajoki", "gamlakarleby", "jakobstad", "nykarleby")
+                                .contains(e[1])) { coast = true; coastDays.add(Integer.parseInt(e[2])); }
+            if (coast) coastPauseGames++;
+            swMen.add((double) g.state().columns().values().stream()
+                    .filter(c -> c.side() == Side.SWEDISH).mapToInt(Column::men).sum());
+            ruMen.add((double) g.state().columns().values().stream()
+                    .filter(c -> c.side() == Side.RUSSIAN).mapToInt(Column::men).sum());
+            battleCounts.add((double) r.battleObs.size());
+            swHunger += losses(g)[0];
+            surrenderEvents += (int) g.state().log().stream()
+                    .filter(e -> e.message().contains("surrenders:")).count();
+            pursuitEvents += (int) g.state().log().stream()
+                    .filter(e -> e.message().startsWith("Pursuit takes")).count();
+            if (g.state().detachmentsCreated(Side.SWEDISH) > 0) swDetachGames++;
+            if (g.state().detachmentsCreated(Side.RUSSIAN) > 0) ruDetachGames++;
+            for (Side side : Side.values()) {
+                int i = side == Side.SWEDISH ? 0 : 1;
+                created[i] += g.state().detachmentsCreated(side);
+                detLosses[i] += g.state().detachmentBattleLosses(side);
+                prisoners[i] += g.state().prisonersTaken(side);
+                volunteers[i] += g.state().volunteersRaised(side);
+                volLost[i] += g.state().volunteerLosses(side);
+                long existing = g.state().columns().values().stream()
+                        .filter(c -> c.side() == side && c.detachment()).count();
+                lost[i] += g.state().columns().values().stream()
+                        .filter(c -> c.side() == side && c.detachment() && !c.alive()).count();
+                merged[i] += g.state().detachmentsCreated(side) - existing;
+            }
+        }
+        System.out.printf(Locale.ROOT,
+                "1 coup: Swedish detachment fights at Kuopio before the main body %d/%d [want >=%.0f]; "
+                + "Kuopio taken by a detachment %d/%d at all, %d in 12-16 May [want %.0f-%.0f], dates %s, median %s%n"
+                + "2 brigade: first main-body battle at Kuopio median %s [want 19-21 May] (%d games); "
+                + "Idensalmi median %s (the sketch's 'Kuopio or Idensalmi' cannot be read literally: "
+                + "the baseline already reaches Idensalmi about 12 May)%n"
+                + "3 Kuopio Swedish by 23 May %d/%d [want >=%.0f]%n"
+                + "4 Obuhov captured/dispersed/not at the first Kuopio battle %d/%d [want >=%.0f]; "
+                + "captured itself %d/%d%n"
+                + "5 surprise: complete %d of %d battles (%.0f%%) [want <=25%%], %d of them with a detachment; partial %d%n"
+                + "6 baselines: Kalajoki in May %d/%d median %s [want >=%.0f, 7-10 May]; coast baking pause "
+                + "%d/%d, mean %.1f days [want >=%.0f, 2-4]; men 1 July Swedish %.0f (baseline 10108), "
+                + "Russian %.0f (14506) [want within about 700 or explained]%n"
+                + "7 legality: %d/%d finished, %d rejected AI orders, caps held in %d/%d%n"
+                + "8 both sides: Swedish detachments in %d/%d games, Russian %d/%d [want >=%.0f each]; "
+                + "prisoners taken Swedish %d, Russian %d across the set%n"
+                + "   detachments created Swedish %d (lost %d, rejoined %d, battle/capture losses %d men), "
+                + "Russian %d (lost %d, rejoined %d, losses %d); volunteers raised %d/%d, volunteer battle "
+                + "losses %d/%d; surrender events %d, pursuit-prisoner events %d in %d games; battles mean %.1f; "
+                + "Swedish hunger losses mean %.0f%n",
+                detFightFirst, n, n * 12 / 20.0, takenAtAll, n, takenWindow, n * 4 / 20.0, n * 12 / 20.0,
+                takenDates.stream().sorted().toList(), takenDates.isEmpty() ? null : median(takenDates),
+                mainBattle.isEmpty() ? null : median(mainBattle), mainBattle.size(),
+                idensalmi.isEmpty() ? null : median(idensalmi),
+                swedishBy23, n, n * 14 / 20.0, obuhovAbsent, n, n * 10 / 20.0, obuhovCaptured, n,
+                complete, battles, battles == 0 ? 0 : complete * 100.0 / battles, completeDetachment, partial,
+                kalajokiMay, n, kalajoki.isEmpty() ? null : median(kalajoki), n * 19 / 20.0,
+                coastPauseGames, n, coastDays.stream().mapToInt(x -> x).average().orElse(0), n * 18 / 20.0,
+                mean(swMen), mean(ruMen), finished, n, errors, capsOk, n,
+                swDetachGames, n, ruDetachGames, n, n * 15 / 20.0, prisoners[0], prisoners[1],
+                created[0], lost[0], merged[0], detLosses[0], created[1], lost[1], merged[1], detLosses[1],
+                volunteers[0], volunteers[1], volLost[0], volLost[1], surrenderEvents, pursuitEvents, n,
+                mean(battleCounts), swHunger / (double) n);
+    }
+
+    // ---- f: the coast, supply accounting and capture ---------------------
+    private static void coast(List<Driver.Run> runs, String label) {
+        int n = runs.size();
+        System.out.println("\n== f. Coast and capture, AI vs AI, " + label);
+        List<String> brigades = List.of("brigade1_palmfelt", "brigade2_dobeln",
+                "brigade3_gripenberg", "brigade4_cronstedt");
+        for (String node : List.of("kalajoki", "gamlakarleby", "jakobstad", "nykarleby", "lappo")) {
+            List<LocalDate> dates = new ArrayList<>();
+            List<Double> food = new ArrayList<>(), fatigue = new ArrayList<>(), men = new ArrayList<>();
+            for (Driver.Run r : runs) {
+                String best = null; LocalDate bd = null;
+                for (String id : brigades) {
+                    LocalDate d = dateAt(r, id, node);
+                    if (d != null && (bd == null || d.isBefore(bd))) { bd = d; best = id; }
+                }
+                if (bd == null) continue;
+                dates.add(bd);
+                food.add(r.foodOnArrival.get(best).get(node));
+                fatigue.add(r.fatigueOnArrival.get(best).get(node));
+                men.add((double) r.menOnArrival.get(best).get(node));
+            }
+            System.out.printf(Locale.ROOT,
+                    "  first coast brigade %-14s %d/%d, median %s, arrival mean %.0f men, %.2f food days, fatigue %.0f%n",
+                    node, dates.size(), n, dates.isEmpty() ? null : median(dates),
+                    mean(men), mean(food), mean(fatigue));
+        }
+        int held24 = 0, heldEnd = 0, nyBattles = 0;
+        List<Double> maxRussian = new ArrayList<>(), swMen = new ArrayList<>(), ruMen = new ArrayList<>(),
+                battles = new ArrayList<>();
+        long[] hunger = new long[2], combat = new long[2];
+        int[] capEvents = new int[3]; long[] capMen = new long[3];   // cut off, isolated, pursuit
+        Pattern prisoners = Pattern.compile("(\\d+) prisoners");
+        for (Driver.Run r : runs) {
+            Driver.HalfDayObs june24 = null, last = null;
+            int maxRu = 0;
+            for (Driver.HalfDayObs h : r.halfDayObs) {
+                if (!h.date().isAfter(LocalDate.of(1808, 6, 24))) june24 = h;
+                last = h;
+                maxRu = Math.max(maxRu, h.columns().stream().filter(c -> c.side() == Side.RUSSIAN
+                        && !c.onEdge() && c.nodeId().equals("nykarleby"))
+                        .mapToInt(Driver.ColumnObs::men).sum());
+            }
+            if (swedishHeld(june24, "nykarleby")) held24++;
+            if (swedishHeld(last, "nykarleby")) heldEnd++;
+            maxRussian.add((double) maxRu);
+            nyBattles += (int) r.battleObs.stream().filter(b -> "nykarleby".equals(b.nodeId())).count();
+            battles.add((double) r.battleObs.size());
+            swMen.add((double) r.game.state().columns().values().stream()
+                    .filter(c -> c.side() == Side.SWEDISH).mapToInt(Column::men).sum());
+            ruMen.add((double) r.game.state().columns().values().stream()
+                    .filter(c -> c.side() == Side.RUSSIAN).mapToInt(Column::men).sum());
+            int[] lost = losses(r.game);
+            hunger[0] += lost[0]; hunger[1] += lost[1]; combat[0] += lost[2]; combat[1] += lost[3];
+            for (GameEvent e : r.game.state().log()) {
+                Matcher m = prisoners.matcher(e.message());
+                if (!m.find()) continue;
+                int i = e.message().contains("is cut off and surrenders") ? 0
+                        : e.message().startsWith("Pursuit takes") ? 2
+                        : e.message().contains("surrenders:") ? 1 : -1;
+                if (i >= 0) { capEvents[i]++; capMen[i] += Integer.parseInt(m.group(1)); }
+            }
+        }
+        System.out.printf(Locale.ROOT,
+                "  Nykarleby Swedish-held (Swedish men there, no Russian) end of 24 June %d/%d, at the end %d/%d; "
+                + "battles there %d in %d games; max Russian men there mean %.0f%n"
+                + "  men at the end Swedish %.0f, Russian %.0f; battles mean %.1f; hunger losses mean Swedish %.0f, "
+                + "Russian %.0f; battle losses mean Swedish %.0f, Russian %.0f%n"
+                + "  capture in %d games: cut off %d events (%d men), beaten and isolated %d (%d), pursuit %d (%d); "
+                + "%.0f prisoners a game%n",
+                held24, n, heldEnd, n, nyBattles, n, mean(maxRussian), mean(swMen), mean(ruMen),
+                mean(battles), hunger[0] / (double) n, hunger[1] / (double) n,
+                combat[0] / (double) n, combat[1] / (double) n, n,
+                capEvents[0], capMen[0], capEvents[1], capMen[1], capEvents[2], capMen[2],
+                (capMen[0] + capMen[1] + capMen[2]) / (double) n);
+    }
+    private static boolean swedishHeld(Driver.HalfDayObs h, String node) {
+        return h != null
+                && h.columns().stream().anyMatch(c -> c.side() == Side.SWEDISH && !c.onEdge()
+                        && c.nodeId().equals(node))
+                && h.columns().stream().noneMatch(c -> c.side() == Side.RUSSIAN && !c.onEdge()
+                        && c.nodeId().equals(node));
     }
 
     private static int[] losses(Game g) {

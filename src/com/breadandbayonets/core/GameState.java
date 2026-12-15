@@ -15,6 +15,16 @@ public final class GameState {
     private final Set<String> arrivedReinforcements = new HashSet<>();
     private final Set<String> seaStarted = new HashSet<>();
     private final List<GameEvent> log = new ArrayList<>();
+    private final Map<String, Integer> detachmentCounters = new LinkedHashMap<>();
+    private final Set<String> usedSubcommanders = new HashSet<>();
+    private final Map<String, Integer> volunteerLastHalfDay = new LinkedHashMap<>();
+    // Counted, never free: prisoners removed from play, volunteers raised,
+    // detachments shed and what battle and capture cost them.
+    private final Map<Side, Integer> prisonersTaken = new EnumMap<>(Side.class);
+    private final Map<Side, Integer> volunteersRaised = new EnumMap<>(Side.class);
+    private final Map<Side, Integer> detachmentsCreated = new EnumMap<>(Side.class);
+    private final Map<Side, Integer> detachmentBattleLosses = new EnumMap<>(Side.class);
+    private final Map<Side, Integer> volunteerLosses = new EnumMap<>(Side.class);
 
     public GameState(Scenario s, long seed) {
         scenario = s; rng = new Rng(seed);
@@ -24,6 +34,22 @@ public final class GameState {
         for (Side x : Side.values()) reports.put(x, new LinkedHashMap<>());
     }
     private GameState(Scenario s) { scenario = s; for (Side x : Side.values()) reports.put(x, new LinkedHashMap<>()); }
+    /** Deterministic detachment ids: a counter, never a clock or a hash. */
+    public int nextDetachmentNumber(String parentId) {
+        return detachmentCounters.merge(parentId, 1, Integer::sum);
+    }
+    public Set<String> usedSubcommanders() { return usedSubcommanders; }
+    public Map<String, Integer> volunteerLastHalfDay() { return volunteerLastHalfDay; }
+    public int prisonersTaken(Side s) { return prisonersTaken.getOrDefault(s, 0); }
+    public int volunteersRaised(Side s) { return volunteersRaised.getOrDefault(s, 0); }
+    public int detachmentsCreated(Side s) { return detachmentsCreated.getOrDefault(s, 0); }
+    public int detachmentBattleLosses(Side s) { return detachmentBattleLosses.getOrDefault(s, 0); }
+    public int volunteerLosses(Side s) { return volunteerLosses.getOrDefault(s, 0); }
+    void addPrisoners(Side s, int n) { prisonersTaken.merge(s, n, Integer::sum); }
+    void addVolunteersRaised(Side s, int n) { volunteersRaised.merge(s, n, Integer::sum); }
+    void addDetachmentCreated(Side s) { detachmentsCreated.merge(s, 1, Integer::sum); }
+    void addDetachmentBattleLosses(Side s, int n) { detachmentBattleLosses.merge(s, n, Integer::sum); }
+    void addVolunteerLosses(Side s, int n) { volunteerLosses.merge(s, n, Integer::sum); }
     public Scenario scenario() { return scenario; }
     public Network network() { return scenario.network(); }
     public Params params() { return scenario.params(); }
@@ -52,6 +78,12 @@ public final class GameState {
         for (NodeState n : nodes.values()) s.nodes.put(n.nodeId(), n.copy());
         for (Side x : Side.values()) s.reports.get(x).putAll(reports.get(x));
         s.arrivedReinforcements.addAll(arrivedReinforcements); s.seaStarted.addAll(seaStarted);
-        s.log.addAll(log); return s;
+        s.log.addAll(log); s.detachmentCounters.putAll(detachmentCounters);
+        s.usedSubcommanders.addAll(usedSubcommanders);
+        s.volunteerLastHalfDay.putAll(volunteerLastHalfDay);
+        s.prisonersTaken.putAll(prisonersTaken); s.volunteersRaised.putAll(volunteersRaised);
+        s.detachmentsCreated.putAll(detachmentsCreated);
+        s.detachmentBattleLosses.putAll(detachmentBattleLosses);
+        s.volunteerLosses.putAll(volunteerLosses); return s;
     }
 }

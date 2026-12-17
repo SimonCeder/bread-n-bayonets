@@ -12,7 +12,14 @@ Russians playable. First slice: evening 28 April through June 1808.
 
 Combat is a replaceable resolver (modifiers + random in v1), intended to be
 swapped for a tactical battle game later, and to resolve battles the player
-is not present at.
+is not present at. Columns can shed detachments (vanguard, raid, screen or
+garrison, no guns, automatic composition); small parties are hard to report,
+eat on the road, may be joined by local volunteers and may surprise an
+unwarned garrison, and a beaten isolated column can occasionally be captured.
+Both AIs use detachments from their own reports only. The selection panel
+shows the real bread arithmetic — effective baking, who shares a district,
+halted and marching balance, magazine delivery and the limiting factor — from
+the same view-only forecast the AI reasons with, never paper capacity alone.
 
 ## Run
 

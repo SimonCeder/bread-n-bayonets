@@ -40,6 +40,7 @@ unit|columnId|type|name|men|guns|quality|note
 reinforcement|date|side|columnId|name|commander|node|note
 runit|columnId|type|name|men|guns|quality|note
 sea|side|node|fromDate|rationsPerWeek|note
+subcommander|columnId|name|quality|note
 ```
 - side: swedish|russian. date: YYYY-MM-DD.
 - column at a node: edgeTo empty or `-`, progress 0. On an edge: node=from, edgeTo=to,
@@ -89,8 +90,10 @@ Scales: fatigue 0..100 (0 fresh); column ammo 0..100 points (a battle uses rough
 20-35); magazine ammo in the same points; localCapacity/grain/bread in rations
 (1 ration = 1 man-day); will 0..100; preparation is engine state, not data.
 Params read by core (all optional, defaults in docs/ARCHITECTURE.md):
-startDate (first day of turn 1, default 1808-04-29), endDate, mudUntil, mudFactor,
+startDate (first day of turn 1), endDate, mudUntil, mudFactor,
 iceOutDate, brigadeMen, supplyKneeDays, supplyStopDays, supplyKneeShare, reportMaxAgeDays,
-willLossFactor, starvationLossPerDay, combatLethality.
+willLossFactor, starvationLossPerDay, combatLethality, and the detachment/surprise/
+volunteer keys listed in docs/ARCHITECTURE.md.
 Doctrine keys read by core: carryDays, transportedShare, cashShare, coercion,
-pacificationCap, scoutFactor. Extra param/doctrine keys are ignored.
+pacificationCap, scoutFactor, volunteerFactor. Extra param/doctrine keys are ignored.
+A subcommander line names a detachment officer for a column, only where attested.

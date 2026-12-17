@@ -28,9 +28,26 @@ public final class Driver {
         /** columnId -> nodeId -> food days on first arrival. */
         public final Map<String, Map<String, Double>> foodOnArrival = new LinkedHashMap<>();
         public final Map<String, Map<String, Integer>> menOnArrival = new LinkedHashMap<>();
+        public final Map<String, Map<String, Double>> fatigueOnArrival = new LinkedHashMap<>();
         /** Daily snapshot lines, if requested. */
         public final List<String> trace = new ArrayList<>();
+        /** Every battle with its participants, and a state snapshot per half-day. */
+        public final List<BattleObs> battleObs = new ArrayList<>();
+        public final List<HalfDayObs> halfDayObs = new ArrayList<>();
         Run(Game g) { game = g; }
+    }
+
+    public record BattleObs(LocalDate date, int halfDay, String nodeId,
+                            List<String> columnIds, String message) {}
+    public record ColumnObs(String id, Side side, String nodeId, boolean onEdge, int men,
+                            boolean detachment, String parentColumnId,
+                            double foodDays, double fatigue) {}
+    public record HalfDayObs(LocalDate date, int halfDay, List<ColumnObs> columns,
+                             Map<String, Side> magazines) {
+        public ColumnObs column(String id) {
+            for (ColumnObs c : columns) if (c.id().equals(id)) return c;
+            return null;
+        }
     }
 
     public static Run aiVsAi(Game g) { return aiVsAi(g, null, false); }
@@ -53,7 +70,26 @@ public final class Driver {
                 }
                 needOrders = false;
             }
+            LocalDate dateBefore = g.date(); int halfBefore = g.state().halfDaysElapsed();
             Views.TurnResult t = g.executeHalfDay();
+            for (GameEvent e : t.events())
+                if (e.type() == GameEvent.Type.COMBAT && e.message().startsWith("Battle")) {
+                    List<String> who = new ArrayList<>();
+                    for (Column c : g.state().columns().values())
+                        if (c.lastBattleHalfDay() == e.halfDay() && (e.nodeId() == null
+                                || g.network().distanceDays(e.nodeId(), c.position()) <= 1.0))
+                            who.add(c.id());
+                    r.battleObs.add(new BattleObs(e.date(), e.halfDay(), e.nodeId(), who, e.message()));
+                }
+            List<ColumnObs> cols = new ArrayList<>();
+            for (Column c : g.state().columns().values()) if (c.alive())
+                cols.add(new ColumnObs(c.id(), c.side(),
+                        c.position().onEdge() ? g.network().nearestNode(c.position()) : c.position().nodeId(),
+                        c.position().onEdge(), c.men(), c.detachment(), c.parentColumnId(),
+                        c.foodDays(), c.fatigue()));
+            Map<String, Side> mags = new LinkedHashMap<>();
+            for (Magazine m : g.state().magazines()) mags.put(m.nodeId(), m.side());
+            r.halfDayObs.add(new HalfDayObs(dateBefore, halfBefore, cols, mags));
             record(r);
             if (trace && g.state().halfDaysElapsed() % 2 == 0) r.trace.add(snapshot(g));
             if (t.stoppedForContact() || g.state().halfDayInTurn() == 0) needOrders = true;
@@ -75,6 +111,8 @@ public final class Driver {
                         .put(c.position().nodeId(), c.foodDays());
                 r.menOnArrival.computeIfAbsent(c.id(), k -> new LinkedHashMap<>())
                         .put(c.position().nodeId(), c.men());
+                r.fatigueOnArrival.computeIfAbsent(c.id(), k -> new LinkedHashMap<>())
+                        .put(c.position().nodeId(), c.fatigue());
             }
         }
     }

@@ -69,6 +69,7 @@ public final class DataLoader {
         List<Scenario.SeaLine> sea = new ArrayList<>();
         Map<String, Object[]> reinf = new LinkedHashMap<>(); Map<String, List<Unit>> runits = new HashMap<>();
         List<Line> unitLines = new ArrayList<>();
+        List<Scenario.Subcommander> subcommanders = new ArrayList<>();
         for (Line l : lines(scenarioText, "scenario.txt")) {
             String[] f = l.f();
             try {
@@ -96,6 +97,8 @@ public final class DataLoader {
                         foodDays.put(c.id(), num(f,8,3));
                     }
                     case "unit", "runit" -> unitLines.add(l);
+                    case "subcommander" -> subcommanders.add(new Scenario.Subcommander(
+                            g(f,1), g(f,2), (int) Math.round(num(f,3,3)), g(f,4)));
                     case "reinforcement" -> {
                         needNode(network, g(f,6), l, errors);
                         reinf.put(g(f,3), new Object[]{LocalDate.parse(g(f,1)), Side.parse(g(f,2)),
@@ -134,11 +137,14 @@ public final class DataLoader {
                     (String) a[3], (String) a[4], (String) a[5], (String) a[6], us));
         }
         for (String id : runits.keySet()) if (!reinf.containsKey(id)) errors.add("runit for unknown reinforcement " + id);
+        for (Scenario.Subcommander sub : subcommanders)
+            if (!columns.containsKey(sub.columnId()) && !reinf.containsKey(sub.columnId()))
+                errors.add("subcommander for unknown column " + sub.columnId());
         if (!errors.isEmpty()) throw new IllegalArgumentException("data errors:\n  " + String.join("\n  ", errors));
         Map<Side, Doctrine> doctrines = new EnumMap<>(Side.class);
         for (Side s : Side.values()) doctrines.put(s, Doctrine.of(s, doctrineRaw.get(s)));
         return new Scenario(network, new Params(params), doctrines,
-                new ArrayList<>(columns.values()), magazines, reinforcements, sea);
+                new ArrayList<>(columns.values()), magazines, reinforcements, sea, subcommanders);
     }
     private static void needNode(Network n, String id, Line l, List<String> errors) {
         if (!n.hasNode(id)) errors.add(l.where() + " unknown node " + id);

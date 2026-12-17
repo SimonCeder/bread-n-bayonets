@@ -19,13 +19,24 @@ import java.util.*;
  * a column that is beaten or starving departs from its axis as the situation
  * requires.
  *
- * <p>Supply reasoning mirrors the engine's arithmetic from view data only:
- * magazine throughput times {@link Supply#falloff}, shared between the columns
- * drawing on that magazine, plus the district's baking budget (scaled by
- * willingness where known), shared between the columns in the district and
- * halved on the march. A column halts to bake only when halting actually runs
+ * <p>Supply reasoning is {@link SupplyForecast}, the same arithmetic the
+ * shell shows the human, from view data only: magazine throughput and
+ * falloff shared between the columns drawing on that magazine, plus the
+ * district's willingness-scaled baking pool shared per man and halved on
+ * the march, plus any self-supplied share out of that same budget, all
+ * against the full ration the men eat. An unknown district is unknown,
+ * not its initial data. A column halts to bake only when halting actually runs
  * a surplus; if its district cannot feed it, halting forever is worse than
  * marching to a fresh district, so it moves on or falls back on a magazine.
+ *
+ * <p>Detachments are generic, because an honest AI cannot know a distant
+ * garrison is weak: a front advancing column with a long leg ahead (or one
+ * halting to bake or rest before a fair leg), no detachment out and no reported
+ * enemy needing mass, sends a light vanguard up to two axis stages on; a
+ * delaying corps that is holding puts a screen on the road it came down.
+ * Detachments are then driven by their mission in the view, fall back on the
+ * parent when spent or overmatched, and rejoin in the engine. It will sometimes
+ * lose men doing this; the measurements report that rather than hiding it.
  *
  * <p>Stateless and deterministic: the same view always yields the same orders.
  */
@@ -56,6 +67,8 @@ public final class AiPlayer {
         for (Views.ColumnView col : cols) {
             Decision d = decideColumn(c, col);
             if (d != null) out.add(d);
+            Decision detach = maybeDetach(c, col, d);
+            if (detach != null) out.add(detach);
         }
         return out;
     }
@@ -63,11 +76,13 @@ public final class AiPlayer {
     // ---- per-decision context: the view, and estimates derived from it ----
     private final class Ctx {
         final Views.SideView v; final Network net;
+        int plannedDetachments; final Set<String> plannedMissions = new HashSet<>();
         Ctx(Views.SideView v) { this.v = v; this.net = v.network(); }
         AiPlans.Plan plan(Views.ColumnView c) { return plans.get(c.id()); }
     }
 
     private Decision decideColumn(Ctx c, Views.ColumnView col) {
+        if (col.detachment()) return detachment(c, col);
         AiPlans.Plan p = c.plan(col);
         if (col.onEdge()) {
             // Orders persist in the engine; a column on a road with a
@@ -87,6 +102,125 @@ public final class AiPlayer {
             case DELAY, SCREEN -> delay(c, col, p);
             case GARRISON -> garrison(c, col, p);
         };
+    }
+
+
+    // ---- detachments: creation trigger and mission behaviour -------------
+    private Decision maybeDetach(Ctx c, Views.ColumnView col, Decision normal) {
+        AiPlans.Plan p = c.plan(col);
+        Params par = c.v.params();
+        if (p == null || col.onEdge() || col.detachment() || col.men() < par.detachParentMinMen()
+                || col.foodDays() < 0.5 || col.fatigue() > 78 || col.ammo() < 30) return null;
+        long active = c.v.columns().stream().filter(x -> x.parentColumnId() != null).count();
+        if (active + c.plannedDetachments >= par.detachPerSide()
+                || c.v.columns().stream().anyMatch(x -> col.id().equals(x.parentColumnId()))) return null;
+        int now = (c.v.turn() - 1) * 4 + c.v.halfDayInTurn();
+        if (c.v.events().stream().anyMatch(e -> e.columnId() != null
+                && e.columnId().startsWith(col.id() + "_det") && e.message().contains(" detaches ")
+                && now - e.halfDay() < 40)) return null;   // no fortnightly screen loop
+        int idx = p.axis().indexOf(col.nodeId());
+        if (idx < 0) return null;
+        Mission mission; String objective; int size; String why;
+        if (p.role() == AiPlans.Role.ADVANCE) {
+            if (idx >= p.axis().size() - 1 || idx < frontIndex(c, p)) return null;
+            String next = p.axis().get(idx + 1);
+            double leg = c.net.distanceDays(col.nodeId(), next);
+            boolean halting = normal != null && normal.order().type() != Order.Type.MOVE
+                    && (normal.reason().startsWith("baking pause")
+                        || normal.reason().startsWith("resting")
+                        || normal.reason().startsWith("waiting for ammunition"));
+            if (leg < 3.5 && !(halting && leg >= 3)) return null;
+            if (reportedMenNear(c, col.nodeId(), 1.5) > 650
+                    || reportedMenNear(c, next, 0.75) > 650) return null;
+            objective = p.axis().get(Math.min(idx + 2, p.axis().size() - 1));
+            if (reportedMenNear(c, objective, 0.75) > 900) objective = next;
+            mission = objective.equals(p.axis().get(p.axis().size() - 1))
+                    ? Mission.RAID : Mission.VANGUARD;   // the axis objective itself: a night approach
+            size = Math.max(140, Math.min(300, (int) Math.round(col.men() * 0.12)));
+            why = (halting ? "halting with a long leg ahead" : "a long leg ahead")
+                    + ", no detachment out and no reported enemy needing mass";
+        } else if (p.role() == AiPlans.Role.DELAY || p.role() == AiPlans.Role.SCREEN) {
+            if (col.men() < 1000 || normal == null || normal.order().type() == Order.Type.MOVE) return null;
+            List<String> candidates = new ArrayList<>();
+            if (idx > 0) candidates.add(p.axis().get(idx - 1));
+            for (String n : c.net.neighbours(col.nodeId()))
+                if (!p.axis().contains(n) && !candidates.contains(n)) candidates.add(n);
+            objective = null;
+            for (String n : candidates)
+                if (c.net.distanceDays(col.nodeId(), n) <= 4 && reportedMenNear(c, n, 0.75) <= 800) {
+                    objective = n; break;
+                }
+            if (objective == null) return null;
+            mission = Mission.SCREEN;
+            size = Math.max(140, Math.min(220, (int) Math.round(col.men() * 0.10)));
+            why = "holding, and the road behind it should be watched";
+        } else return null;
+        String key = mission + "@" + objective;
+        Mission chosen = mission; String target = objective;
+        if (c.plannedMissions.contains(key) || c.v.columns().stream().anyMatch(x ->
+                x.mission() == chosen && target.equals(x.missionNodeId()))) return null;
+        int foot = col.units().stream().filter(u -> u.guns() == 0
+                && !u.type().equalsIgnoreCase("artillery")).mapToInt(Views.UnitView::men).sum();
+        size = Math.min(size, Math.min(foot, Math.min(par.detachMaxMen(),
+                Math.min((int) (col.men() * par.detachMaxShare()), col.men() - par.detachParentKeepMen()))));
+        if (size < par.detachMinMen()) return null;
+        c.plannedDetachments++; c.plannedMissions.add(key);
+        return new Decision(Order.detach(col.id(), new Order.DetachSpec(size,
+                Order.Composition.LIGHT, mission, objective, MarchMode.LIGHT))
+                .withIssuer("ai-" + side.id(), -1, -1),
+                "detaches a " + mission.name().toLowerCase(Locale.ROOT) + " of " + size
+                        + " toward " + objective + ": " + why);
+    }
+
+    private Decision detachment(Ctx c, Views.ColumnView col) {
+        Views.ColumnView parent = col.parentColumnId() == null ? null : c.v.column(col.parentColumnId());
+        String objective = col.missionNodeId();
+        if (col.onEdge()) {
+            if (col.destinationNodeId() != null) {
+                int enemy = reportedMenNear(c, col.destinationNodeId(), 0.75);
+                if (enemy > col.men() * 2.5 && col.mission() != Mission.SCREEN
+                        && col.destinationNodeId().equals(objective))
+                    return move(col, col.nodeId(), MarchMode.LIGHT,
+                            "detachment turns back: a reported " + enemy + " ahead of " + col.men());
+                if (col.fatigue() >= 86 && col.foodDays() > 0.7
+                        && reportedMenNear(c, c.net.nearestNode(col.position()), 1.0) <= 300)
+                    return new Decision(Order.hold(col.id()),
+                            "detachment rests on the road: fatigue " + Math.round(col.fatigue()));
+                return null;                    // orders persist; it eats on the road
+            }
+            return move(col, objective != null ? objective : col.edgeToId(), MarchMode.LIGHT,
+                    "detachment marches on");
+        }
+        boolean spent = col.ammo() < 18 || col.men() < 100
+                || (col.hungerFraction() > 0.4 && col.foodDays() < 0.6);
+        int enemyNear = reportedMenNear(c, col.nodeId(), 1.5);
+        boolean atObjective = objective != null && objective.equals(col.nodeId());
+        if ((spent || (enemyNear > col.men() * 1.6 && !atObjective)
+                || enemyNear > col.men() * 2.5) && parent != null) {
+            String home = c.net.nearestNode(parent.position());
+            if (!home.equals(col.nodeId()))
+                return move(col, home, MarchMode.LIGHT, spent
+                        ? "spent detachment falls back on its parent"
+                        : "overmatched detachment falls back on its parent");
+        }
+        if (parent != null && objective != null && !atObjective
+                && c.net.distanceDays(objective, parent.position())
+                        < c.net.distanceDays(objective, col.position()) - 1.0) {
+            String home = c.net.nearestNode(parent.position());
+            if (!home.equals(col.nodeId()))
+                return move(col, home, MarchMode.LIGHT, "no longer ahead of its parent: rejoins it");
+        }
+        if (objective == null || atObjective)
+            return new Decision(col.fatigue() > 45 ? Order.hold(col.id()) : Order.prepare(col.id()),
+                    "detachment holds " + col.nodeId() + " (" + col.mission().name().toLowerCase(Locale.ROOT) + ")");
+        if (col.fatigue() >= 88)
+            return new Decision(Order.hold(col.id()), "detachment rests: fatigue " + Math.round(col.fatigue()));
+        if (col.foodDays() < 0.4 && haltedIncome(c, col) > dailyNeed(c, col) * 1.1)
+            return new Decision(Order.hold(col.id()), "detachment bakes a day at " + col.nodeId());
+        return move(col, objective,
+                col.mission() == Mission.RAID && c.net.distanceDays(col.nodeId(), objective) <= 2
+                        ? MarchMode.FORCED : MarchMode.LIGHT,
+                "detachment (" + col.mission().name().toLowerCase(Locale.ROOT) + ") toward " + objective);
     }
 
     // ---- roles -----------------------------------------------------------
@@ -248,14 +382,15 @@ public final class AiPlayer {
         return !magazineCovers && (capacityDays < 4.0 || (income < need * 0.85 && col.foodDays() < 3.0));
     }
 
-    // ---- supply estimates, from the view only ----------------------------
-    /** Rations/day the train must provide (the self-supplied share is local). */
+    // ---- supply estimates: the shared forecast, from the view only -------
+    /** Rations/day the men eat, in full: self-supply comes out of the same
+     *  district budget as the official draw, so it is income, not a discount. */
     double dailyNeed(Ctx c, Views.ColumnView col) {
-        return col.men() * c.v.doctrine().transportedShare();
+        return col.men();
     }
 
     double haltedIncome(Ctx c, Views.ColumnView col) {
-        return magazineIncome(c, col, col.nodeId()) + districtIncome(c, col, col.nodeId());
+        return SupplyForecast.balance(c.v, col, col.nodeId(), false).totalPerDay();
     }
 
     private double bestFalloff(Ctx c, String node) {
@@ -268,58 +403,7 @@ public final class AiPlayer {
 
     /** Delivered rations/day from the best magazine, throughput shared by draw. */
     private double magazineIncome(Ctx c, Views.ColumnView col, String node) {
-        Views.MagazineView best = null; double bestF = 0;
-        for (Views.MagazineView m : c.v.magazines()) {
-            if (m.bread() + m.grain() <= 0) continue;
-            double f = Supply.falloff(c.net.distanceDays(m.nodeId(), node), c.v.params());
-            if (f > bestF) { best = m; bestF = f; }
-        }
-        if (best == null || bestF <= 0) return 0;
-        // The engine shares sent throughput in proportion to wanted/falloff;
-        // approximating wanted by men, delivered = throughput*men/sum(men/f).
-        double denom = 0;
-        for (Views.ColumnView o : c.v.columns()) {
-            String at = o.id().equals(col.id()) ? node : c.net.nearestNode(o.position());
-            double f = Supply.falloff(c.net.distanceDays(best.nodeId(), at), c.v.params());
-            if (f > 0 && bestMagazineNode(c, at) != null && bestMagazineNode(c, at).equals(best.nodeId()))
-                denom += o.men() / f;
-        }
-        double throughput = Math.min(best.throughputPerDay(), best.bread() + best.grain());
-        return denom <= 0 ? 0 : Math.min(col.men() * 2.0, throughput * col.men() / denom);
-    }
-
-    private String bestMagazineNode(Ctx c, String node) {
-        String best = null; double bestF = 0;
-        for (Views.MagazineView m : c.v.magazines()) {
-            if (m.bread() + m.grain() <= 0) continue;
-            double f = Supply.falloff(c.net.distanceDays(m.nodeId(), node), c.v.params());
-            if (f > bestF) { best = m.nodeId(); bestF = f; }
-        }
-        return best;
-    }
-
-    /** Halted district draw: baking budget shared as the engine shares it. */
-    private double districtIncome(Ctx c, Views.ColumnView col, String node) {
-        NodeDef n = c.net.node(node);
-        Views.NodeView known = c.v.knownNodes().get(node);
-        if (known != null && known.capacity() <= 0) return 0;
-        double will = known != null ? known.will() : n.will();
-        double budget = n.bakePerDay() * (0.5 + 0.5 * will / 100.0);
-        double extraction = c.v.doctrine().extractionFactor();
-        Map<String, Double> request = new LinkedHashMap<>();
-        for (Views.ColumnView o : c.v.columns()) {
-            boolean here = o.id().equals(col.id()) || c.net.nearestNode(o.position()).equals(node);
-            if (!here) continue;
-            // A column already full asks only for what it eats; a hungry one
-            // asks for the whole budget. Capped as in the engine, per day.
-            double wanted = Math.min(o.men() * 4.0,
-                    Math.max(o.men(), (c.v.doctrine().carryDays() - o.foodDays()) * o.men()));
-            request.put(o.id(), Math.min(wanted, budget * extraction));
-        }
-        double total = request.values().stream().mapToDouble(Double::doubleValue).sum();
-        if (total <= 0) return 0;
-        double cap = known != null ? Math.min(budget, known.capacity()) : budget;
-        return request.getOrDefault(col.id(), 0.0) * Math.min(1, cap / total);
+        return SupplyForecast.balance(c.v, col, node, false).magazinePerDay();
     }
 
     private String nearestMagazine(Ctx c, String node) {

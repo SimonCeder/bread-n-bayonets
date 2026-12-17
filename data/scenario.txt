@@ -23,6 +23,15 @@ param|supplyStopDays|6|practical stop: at 6 days one way transport eats itself
 param|largeParishBakePerDay|4000|a large parish baked more than 120000 rations in a month
 param|fieldBakeryRationsPerDay|14340|regulation field-bakery capacity on paper; in practice only about a tenth of the bread came from field bakeries
 param|brigadeMen|2500|brigade and smaller pays no column-length penalty; about 5000 pays roughly a quarter half-day at bridges, a main body about a half half-day
+param|detachParentMinMen|800|detachment caps chosen 2026-12-15: one per parent, four per side, 100-500 men, parent at least 800 and keeping 600; provisional model values
+param|detachParentKeepMen|600|see detachParentMinMen
+param|detachMinMen|100|see detachParentMinMen
+param|detachMaxMen|500|see detachParentMinMen
+param|detachPerParent|1|see detachParentMinMen
+param|detachPerSide|4|see detachParentMinMen
+param|detachmentFatigueFactor|0.5|a small detachment without train or guns gathers march fatigue at half rate; edge days, march speeds and mud untouched; provisional
+param|surpriseReadinessComplete|0.45|share of a surprised garrison under arms in the first hour; provisional
+param|surpriseReadinessPartial|0.70|partial surprise readiness; provisional
 # doctrine|side|key|value|note
 # Same engine, different values. cashShare = share of procurement paid in cash,
 # selfSupply = share of the ration the soldiers find locally themselves,
@@ -35,6 +44,7 @@ doctrine|swedish|selfSupply|0.0|food in kind from magazines; cash self-help only
 doctrine|swedish|coercion|0.4|provisional; own population, receipts paid years later or never
 doctrine|swedish|pacificationCap|0.7|provisional extraction ceiling
 doctrine|swedish|scoutFactor|1.2|provisional; peasants informed the Swedish command and offered guides, a real intelligence advantage from the start
+doctrine|swedish|volunteerFactor|1.0|whose country this is: local volunteers and guides join small Swedish detachments; doctrine parameter, provisional
 doctrine|russian|carryDays|10|ten days of need at the units as a rule
 doctrine|russian|transportedShare|0.6|official ration barely 700 g against the Swedish 1.45 kg, about 50-65 percent; midpoint 0.6
 doctrine|russian|cashShare|0.5|high, at times nearly everything; provisional midpoint value
@@ -42,6 +52,7 @@ doctrine|russian|selfSupply|0.4|artels, purchase, trade and theft made up the re
 doctrine|russian|coercion|0.8|provisional; the occupying power's threats were more credible
 doctrine|russian|pacificationCap|0.85|provisional extraction ceiling; pacification still capped plunder because the long lines needed the population
 doctrine|russian|scoutFactor|0.9|provisional; hostile population, couriers and transport columns unsafe on the inland edges, gross strength misjudgements
+doctrine|russian|volunteerFactor|0.05|near zero here; the same engine in Russia would reverse the numbers; provisional
 # magazine|side|node|grain|bread|ammo|throughputPerDay|note
 # Grain and bread in rations. Stocks are provisional model values: grain was rarely
 # the bottleneck, milling/baking/transport throughput was; the whole Swedish magazine
@@ -201,3 +212,6 @@ runit|vlastov|artillery|Attached artillery|100|6|3|provisional, guns unattested
 # outside this slice; other ports are control-dependent and are not scheduled here.
 # Russian sea transport ran along the south coast to Helsingfors, off map.
 sea|swedish|uleaborg|1808-06-01|50000|about one 73-ton ship a week after the ice; provisional rate, historically too small and too late
+# subcommander|columnId|name|quality|note
+# Only where a detachment commander is actually attested for that column.
+subcommander|brigade5_sandels|Malm|4|Karl Wilhelm Malm led the roughly 150-man vanguard toward Kuopio in May 1808; quality provisional, used only in scouting and surprise

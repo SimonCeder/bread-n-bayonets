@@ -18,8 +18,10 @@ public final class Views {
                              int edgeLengthHalfDays, double x, double y, int men, int guns,
                              double foodDays, double ammo, double fatigue, double preparation,
                              double hungerFraction, String orderSummary, String destinationNodeId,
-                             MarchMode marchMode, List<UnitView> units) {
+                             MarchMode marchMode, List<UnitView> units,
+                             String parentColumnId, Mission mission, String missionNodeId) {
         public boolean onEdge() { return edgeToId != null; }
+        public boolean detachment() { return mission != null && mission != Mission.NONE; }
         public Position position() { return new Position(nodeId, edgeToId, edgeProgressHalfDays); }
     }
     public record EnemyReport(String columnId, String name, Side side, String nodeId, String edgeToId,

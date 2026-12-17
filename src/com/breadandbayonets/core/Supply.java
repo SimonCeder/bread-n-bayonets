@@ -94,17 +94,41 @@ public final class Supply {
             byDistrict.computeIfAbsent(net.nearestNode(c.position()), k -> new ArrayList<>()).add(c);
         for (var e : byDistrict.entrySet()) {
             NodeState ns = s.nodes().get(e.getKey()); double budget = bakeBudget.get(e.getKey());
-            Map<Column, Double> request = new IdentityHashMap<>();
-            for (Column c : e.getValue())
-                request.put(c, Math.min(wanted.get(c), budget * s.doctrine(c.side()).extractionFactor()
-                        * (c.movedThisStep() ? 0.5 : 1.0)));
-            double total = request.values().stream().mapToDouble(Double::doubleValue).sum();
-            double scale = total <= 0 ? 0 : Math.min(1, Math.min(budget, ns.capacity()) / total);
+            // Accounting: the district budget is a district budget.
+            // Shares are per man (moving columns at half weight, doctrine
+            // extraction as a weight), unused shares redistributed, and what
+            // is left of the budget is remembered for self-supply below.
+            // Baseline gave every column a request of up to the whole budget,
+            // so a headquarters and a post drew like brigades, two moving columns
+            // drew a halted district's full budget, and self-supply
+            // bypassed baking altogether.
+            Map<Column, Double> weight = new IdentityHashMap<>(), got = new IdentityHashMap<>();
+            double menTotal = e.getValue().stream().mapToDouble(Column::men).sum();
             for (Column c : e.getValue()) {
-                double draw = request.get(c) * scale;
+                weight.put(c, c.men() * s.doctrine(c.side()).extractionFactor()
+                        * (c.movedThisStep() ? 0.5 : 1.0));
+                got.put(c, 0.0);
+            }
+            double pool = menTotal <= 0 ? 0
+                    : Math.min(ns.capacity(), budget * weight.values().stream().mapToDouble(Double::doubleValue).sum() / menTotal);
+            for (int iter = 0; iter < 8 && pool > 1e-9; iter++) {
+                double w = e.getValue().stream().filter(c -> got.get(c) < wanted.get(c) - 1e-9)
+                        .mapToDouble(weight::get).sum();
+                if (w <= 0) break;
+                double used = 0;
+                for (Column c : e.getValue()) {
+                    double add = Math.min(wanted.get(c) - got.get(c), pool * weight.get(c) / w);
+                    if (add > 0) { got.put(c, got.get(c) + add); used += add; }
+                }
+                pool -= used; if (used <= 1e-9) break;
+            }
+            double drawn = 0;
+            for (Column c : e.getValue()) {
+                double draw = got.get(c); drawn += draw;
                 extract(s, ns, c.side(), draw, willLost);
                 c.setFoodRations(c.foodRations() + draw);
             }
+            bakeBudget.put(e.getKey(), Math.max(0, budget - drawn));
         }
         // 3) Eat: self-supplied share straight from the district, rest from the train.
         for (Column c : columns) {
@@ -114,7 +138,11 @@ public final class Supply {
             double self = 0;
             if (selfWanted > 0) {
                 self = Math.min(selfWanted * Math.min(1.2, (0.5 + 0.5 * ns.will() / 100.0) * d.extractionFactor()), ns.capacity());
-                self = Math.min(self, selfWanted); extract(s, ns, c.side(), self, willLost);
+                // Artels still need the district to bake; self-supply
+                // comes out of what is left of the same half-day budget.
+                self = Math.min(self, Math.min(selfWanted, bakeBudget.getOrDefault(district, 0.0)));
+                bakeBudget.put(district, Math.max(0, bakeBudget.getOrDefault(district, 0.0) - self));
+                extract(s, ns, c.side(), self, willLost);
             }
             double fromTrain = Math.min(need - self, c.foodRations());
             c.setFoodRations(c.foodRations() - fromTrain);
